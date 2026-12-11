@@ -1,0 +1,750 @@
+// JobRun data model.
+// Money is stored in kobo (₦1 = 100 kobo) as Int to avoid float errors.
+
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enums ─────────────────────────────
+
+enum Role {
+  STUDENT
+  COMPANY
+  ADMIN
+}
+
+enum UserStatus {
+  ACTIVE
+  SUSPENDED
+  PENDING_DELETION
+}
+
+enum Tier {
+  FREE
+  PLUS
+  PRO
+}
+
+enum VerificationStatus {
+  UNVERIFIED
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum CompanyMemberRole {
+  OWNER
+  MEMBER
+}
+
+enum Difficulty {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+}
+
+enum SimulationStatus {
+  DRAFT
+  SUBMITTED
+  CHANGES_REQUESTED
+  APPROVED
+  PUBLISHED
+  ARCHIVED
+}
+
+enum TaskType {
+  QUIZ
+  WRITTEN
+  FILE_UPLOAD
+  LINK_CODE
+}
+
+enum ResourceKind {
+  FILE
+  LINK
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  PASSED
+  FAILED
+  REVIEWED
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  NON_RENEWING
+  ATTENTION
+  CANCELLED
+  EXPIRED
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCESS
+  FAILED
+  REVERSED
+}
+
+enum PaymentPurpose {
+  SUBSCRIPTION
+  PASS
+}
+
+enum JobType {
+  INTERNSHIP
+  JOB
+}
+
+enum JobStatus {
+  DRAFT
+  OPEN
+  CLOSED
+}
+
+enum ApplicationStatus {
+  APPLIED
+  SHORTLISTED
+  INTERVIEW
+  OFFERED
+  REJECTED
+}
+
+enum ConsentType {
+  TERMS
+  PRIVACY
+  RECRUITER_VISIBILITY
+  MARKETING_EMAIL
+}
+
+enum ExportStatus {
+  PENDING
+  READY
+  FAILED
+  EXPIRED
+}
+
+// ───────────────────────────── Identity ─────────────────────────────
+
+model User {
+  id            String     @id @default(cuid())
+  name          String?
+  email         String     @unique
+  emailVerified DateTime?
+  image         String?
+  role          Role       @default(STUDENT)
+  status        UserStatus @default(ACTIVE)
+  ageConfirmed  Boolean    @default(false) // 16+ confirmed at sign-up
+  onboardedAt   DateTime?
+  deletionRequestedAt DateTime?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  accounts       Account[]
+  sessions       Session[]
+  studentProfile StudentProfile?
+  memberships    CompanyMember[]
+  consents       ConsentRecord[]
+  enrollments    Enrollment[]
+  submissions    Submission[]
+  reviewsGiven   Review[]         @relation("Reviewer")
+  certificates   Certificate[]
+  subscriptions  Subscription[]
+  passes         Pass[]
+  payments       Payment[]
+  applications   Application[]
+  shortlistedIn  ShortlistEntry[]
+  portfolioItems PortfolioItem[]
+  cvDocuments    CvDocument[]
+  exportJobs     DataExportJob[]
+  auditActions   AuditLog[]       @relation("AuditActor")
+  tierChanges    TierChangeLog[]
+}
+
+// Auth.js tables
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String?
+  access_token      String?
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String?
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+}
+
+model StudentProfile {
+  id             String   @id @default(cuid())
+  userId         String   @unique
+  headline       String?
+  bio            String?
+  school         String?
+  course         String?
+  graduationYear Int?
+  state          String? // Nigerian state of residence
+  skills         String[]
+  linkedinUrl    String?
+  githubUrl      String?
+  recruiterOptIn Boolean  @default(false)
+  portfolioSlug  String?  @unique
+  portfolioPublic Boolean @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([recruiterOptIn])
+}
+
+model ConsentRecord {
+  id          String      @id @default(cuid())
+  userId      String
+  type        ConsentType
+  version     String
+  grantedAt   DateTime    @default(now())
+  withdrawnAt DateTime?
+  ipAddress   String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, type])
+}
+
+// ───────────────────────────── Companies ─────────────────────────────
+
+model Company {
+  id                 String             @id @default(cuid())
+  name               String
+  slug               String             @unique
+  website            String?
+  industry           String?
+  about              String?
+  logoKey            String?
+  cacNumber          String? // Corporate Affairs Commission RC number
+  verificationStatus VerificationStatus @default(UNVERIFIED)
+  verificationNote   String?
+  verificationDocKey String?
+  verifiedAt         DateTime?
+  verifiedById       String?
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  members     CompanyMember[]
+  simulations Simulation[]
+  jobs        Job[]
+  shortlist   ShortlistEntry[]
+}
+
+model CompanyMember {
+  id        String            @id @default(cuid())
+  companyId String
+  userId    String
+  role      CompanyMemberRole @default(MEMBER)
+  createdAt DateTime          @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+  @@index([userId])
+}
+
+// ───────────────────────────── Content ─────────────────────────────
+
+model Simulation {
+  id                String           @id @default(cuid())
+  companyId         String
+  slug              String           @unique
+  title             String
+  summary           String
+  overview          String
+  skills            String[]
+  estimatedHours    Int
+  difficulty        Difficulty
+  coverImageKey     String?
+  status            SimulationStatus @default(DRAFT)
+  proposedTier      Tier             @default(FREE)
+  requiredTier      Tier             @default(FREE) // admin's final decision
+  reviewNote        String?
+  submittedAt       DateTime?
+  approvedAt        DateTime?
+  publishedAt       DateTime?
+  earlyAccessUntil  DateTime? // before this, only Pro sees it
+  createdAt         DateTime         @default(now())
+  updatedAt         DateTime         @updatedAt
+
+  company      Company         @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  modules      Module[]
+  enrollments  Enrollment[]
+  tierChanges  TierChangeLog[]
+  certificates Certificate[]
+  jobs         Job[]
+
+  @@index([status, requiredTier])
+  @@index([companyId])
+}
+
+model TierChangeLog {
+  id           String   @id @default(cuid())
+  simulationId String
+  fromTier     Tier?
+  toTier       Tier
+  changedById  String
+  reason       String?
+  createdAt    DateTime @default(now())
+
+  simulation Simulation @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+  changedBy  User       @relation(fields: [changedById], references: [id])
+
+  @@index([simulationId])
+}
+
+model Module {
+  id            String   @id @default(cuid())
+  simulationId  String
+  order         Int
+  title         String
+  briefing      String // markdown-ish plain text
+  videoUrl      String? // YouTube / Vimeo link only
+  estimatedMins Int      @default(30)
+  createdAt     DateTime @default(now())
+  updatedAt     DateTime @updatedAt
+
+  simulation Simulation       @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+  resources  Resource[]
+  task       Task?
+  progress   ModuleProgress[]
+
+  @@unique([simulationId, order])
+}
+
+model Resource {
+  id           String       @id @default(cuid())
+  moduleId     String
+  title        String
+  kind         ResourceKind
+  url          String? // for LINK
+  fileKey      String? // for FILE (private S3 key)
+  mimeType     String?
+  sizeBytes    Int?
+  downloadable Boolean      @default(false) // templates etc. (paid feature)
+  order        Int          @default(0)
+
+  module Module @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+}
+
+model Task {
+  id          String   @id @default(cuid())
+  moduleId    String   @unique
+  type        TaskType
+  prompt      String
+  modelAnswer String? // shown after submission (non-quiz)
+  passMark    Int      @default(70) // quiz percentage
+  // FILE_UPLOAD: { maxMb, accept: string[] }; LINK_CODE: { hint }
+  config      Json     @default("{}")
+
+  module    Module         @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  questions QuizQuestion[]
+  rubric    Rubric?
+  submissions Submission[]
+}
+
+model QuizQuestion {
+  id          String       @id @default(cuid())
+  taskId      String
+  order       Int
+  prompt      String
+  explanation String?
+  multiSelect Boolean      @default(false)
+
+  task    Task         @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  options QuizOption[]
+
+  @@unique([taskId, order])
+}
+
+model QuizOption {
+  id         String  @id @default(cuid())
+  questionId String
+  order      Int
+  label      String
+  isCorrect  Boolean @default(false)
+
+  question QuizQuestion @relation(fields: [questionId], references: [id], onDelete: Cascade)
+}
+
+model Rubric {
+  id       String            @id @default(cuid())
+  taskId   String            @unique
+  task     Task              @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  criteria RubricCriterion[]
+}
+
+model RubricCriterion {
+  id          String @id @default(cuid())
+  rubricId    String
+  order       Int
+  title       String
+  description String?
+  skill       String? // feeds the skills report
+  maxScore    Int    @default(4)
+
+  rubric Rubric        @relation(fields: [rubricId], references: [id], onDelete: Cascade)
+  scores ReviewScore[]
+}
+
+// ───────────────────────────── Learning ─────────────────────────────
+
+model Enrollment {
+  id               String    @id @default(cuid())
+  userId           String
+  simulationId     String
+  tierAtEnrollment Tier // grandfathering: tier increases never lock enrolled students out
+  startedAt        DateTime  @default(now())
+  completedAt      DateTime?
+  lastModuleId     String?
+
+  user       User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  simulation Simulation       @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+  progress   ModuleProgress[]
+  certificate Certificate?
+
+  @@unique([userId, simulationId])
+  @@index([simulationId])
+}
+
+model ModuleProgress {
+  id           String    @id @default(cuid())
+  enrollmentId String
+  moduleId     String
+  startedAt    DateTime  @default(now())
+  completedAt  DateTime?
+  draft        Json? // autosaved answers
+
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+  module     Module     @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+
+  @@unique([enrollmentId, moduleId])
+}
+
+model Submission {
+  id          String           @id @default(cuid())
+  taskId      String
+  userId      String
+  attempt     Int              @default(1)
+  status      SubmissionStatus @default(SUBMITTED)
+  answers     Json? // quiz: { [questionId]: optionId[] }
+  textAnswer  String?
+  linkUrl     String?
+  fileKey     String?
+  fileName    String?
+  scorePct    Int? // quiz auto-grade
+  createdAt   DateTime         @default(now())
+
+  task    Task     @relation(fields: [taskId], references: [id], onDelete: Cascade)
+  user    User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  review  Review?
+  portfolioItems PortfolioItem[]
+
+  @@index([taskId, userId])
+}
+
+model Review {
+  id           String        @id @default(cuid())
+  submissionId String        @unique
+  reviewerId   String
+  feedback     String?
+  totalScore   Int
+  maxScore     Int
+  createdAt    DateTime      @default(now())
+
+  submission Submission    @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+  reviewer   User          @relation("Reviewer", fields: [reviewerId], references: [id])
+  scores     ReviewScore[]
+}
+
+model ReviewScore {
+  id          String @id @default(cuid())
+  reviewId    String
+  criterionId String
+  score       Int
+
+  review    Review          @relation(fields: [reviewId], references: [id], onDelete: Cascade)
+  criterion RubricCriterion @relation(fields: [criterionId], references: [id], onDelete: Cascade)
+
+  @@unique([reviewId, criterionId])
+}
+
+model Certificate {
+  id           String    @id @default(cuid())
+  code         String    @unique // public verification code
+  userId       String
+  simulationId String
+  enrollmentId String    @unique
+  holderName   String // frozen at issue time
+  issuedAt     DateTime  @default(now())
+  revokedAt    DateTime?
+
+  user       User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  simulation Simulation @relation(fields: [simulationId], references: [id], onDelete: Cascade)
+  enrollment Enrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Billing ─────────────────────────────
+
+model Plan {
+  id                  String   @id @default(cuid())
+  tier                Tier     @unique
+  name                String
+  description         String?
+  priceKobo           Int // monthly
+  passPriceKobo       Int? // one-off 30-day pass
+  paystackPlanCode    String? // PLN_xxx (set by admin / setup script)
+  active              Boolean  @default(true)
+  sortOrder           Int      @default(0)
+  updatedAt           DateTime @updatedAt
+
+  features      PlanFeature[]
+  subscriptions Subscription[]
+  passes        Pass[]
+}
+
+// Feature flags per plan. `key` is what code reads; `value` is a small string
+// ("true"/"false", "basic"/"full"/"custom_link", ...); `label` is what the
+// pricing page shows.
+model PlanFeature {
+  id        String @id @default(cuid())
+  planId    String
+  key       String
+  value     String
+  label     String
+  sortOrder Int    @default(0)
+
+  plan Plan @relation(fields: [planId], references: [id], onDelete: Cascade)
+
+  @@unique([planId, key])
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  userId               String
+  planId               String
+  status               SubscriptionStatus
+  paystackSubCode      String?            @unique // SUB_xxx
+  paystackEmailToken   String?
+  paystackCustomerCode String?
+  currentPeriodStart   DateTime
+  currentPeriodEnd     DateTime
+  pendingPlanId        String? // downgrade at period end
+  cancelAtPeriodEnd    Boolean            @default(false)
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan     Plan      @relation(fields: [planId], references: [id])
+  payments Payment[]
+
+  @@index([userId, status])
+}
+
+model Pass {
+  id        String   @id @default(cuid())
+  userId    String
+  planId    String
+  startsAt  DateTime
+  endsAt    DateTime
+  paymentId String   @unique
+  createdAt DateTime @default(now())
+
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  plan    Plan    @relation(fields: [planId], references: [id])
+  payment Payment @relation(fields: [paymentId], references: [id])
+
+  @@index([userId, endsAt])
+}
+
+model Payment {
+  id             String         @id @default(cuid())
+  userId         String?
+  subscriptionId String?
+  reference      String         @unique // Paystack reference
+  purpose        PaymentPurpose
+  planTier       Tier
+  amountKobo     Int
+  currency       String         @default("NGN")
+  channel        String? // card, bank_transfer, ussd...
+  status         PaymentStatus  @default(PENDING)
+  receiptNumber  String?        @unique
+  paidAt         DateTime?
+  raw            Json?
+  createdAt      DateTime       @default(now())
+
+  user         User?         @relation(fields: [userId], references: [id], onDelete: SetNull)
+  subscription Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  pass         Pass?
+
+  @@index([userId, createdAt])
+}
+
+// One row per webhook delivery we've processed. The unique key makes handlers
+// idempotent: a replayed event hits the constraint and becomes a no-op.
+model WebhookEvent {
+  id          String    @id @default(cuid())
+  provider    String    @default("paystack")
+  eventKey    String    @unique
+  type        String
+  payload     Json
+  receivedAt  DateTime  @default(now())
+  processedAt DateTime?
+  error       String?
+}
+
+// ───────────────────────────── Hiring ─────────────────────────────
+
+model Job {
+  id           String    @id @default(cuid())
+  companyId    String
+  simulationId String?
+  title        String
+  type         JobType
+  location     String
+  remote       Boolean   @default(false)
+  description  String
+  requirements String?
+  salaryRange  String?
+  status       JobStatus @default(DRAFT)
+  closesAt     DateTime?
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+
+  company      Company       @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  simulation   Simulation?   @relation(fields: [simulationId], references: [id], onDelete: SetNull)
+  applications Application[]
+
+  @@index([status, type])
+}
+
+model Application {
+  id          String            @id @default(cuid())
+  jobId       String
+  userId      String
+  status      ApplicationStatus @default(APPLIED)
+  coverNote   String?
+  cvDocumentId String?
+  history     Json              @default("[]") // [{status, at, by}]
+  createdAt   DateTime          @default(now())
+  updatedAt   DateTime          @updatedAt
+
+  job  Job  @relation(fields: [jobId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([jobId, userId])
+}
+
+model ShortlistEntry {
+  id        String   @id @default(cuid())
+  companyId String
+  userId    String
+  note      String?
+  createdAt DateTime @default(now())
+
+  company Company @relation(fields: [companyId], references: [id], onDelete: Cascade)
+  user    User    @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([companyId, userId])
+}
+
+// ───────────────────────────── Career tools ─────────────────────────────
+
+model PortfolioItem {
+  id           String   @id @default(cuid())
+  userId       String
+  submissionId String?
+  title        String
+  description  String?
+  url          String?
+  order        Int      @default(0)
+  createdAt    DateTime @default(now())
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  submission Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+}
+
+model CvDocument {
+  id        String   @id @default(cuid())
+  userId    String
+  title     String
+  template  String   @default("classic")
+  content   Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ───────────────────────────── Platform ─────────────────────────────
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  actorId    String?
+  action     String // e.g. "simulation.tier_override"
+  targetType String
+  targetId   String
+  data       Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([targetType, targetId])
+  @@index([createdAt])
+}
+
+model RateLimitBucket {
+  key       String   @id
+  count     Int
+  resetAt   DateTime
+}
+
+model DataExportJob {
+  id        String       @id @default(cuid())
+  userId    String
+  status    ExportStatus @default(PENDING)
+  fileKey   String?
+  expiresAt DateTime?
+  createdAt DateTime     @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
