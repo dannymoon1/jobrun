@@ -42,7 +42,7 @@ export default async function Pricing() {
                   </li>
                 ))}
             </ul>
-            <Link href="/signin" className={p.tier === "PLUS" ? "btn-primary mt-6" : "btn-secondary mt-6"}>
+            <Link href={p.priceKobo === 0 ? "/signin" : `/app/billing?plan=${p.tier}`} className={p.tier === "PLUS" ? "btn-primary mt-6" : "btn-secondary mt-6"}>
               {p.priceKobo === 0 ? "Start free" : `Choose ${p.name}`}
             </Link>
           </div>

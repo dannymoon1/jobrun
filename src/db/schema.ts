@@ -400,7 +400,9 @@ export const plans = pgTable("plans", {
   description: text(),
   priceKobo: integer().notNull(), // monthly
   passPriceKobo: integer(), // one-off 30-day pass
-  paystackPlanCode: text(), // PLN_xxx
+  paystackPlanCode: text(), // PLN_xxx used for new subscriptions
+  // Codes used before a price change. Existing subscribers keep renewing on these.
+  previousPaystackPlanCodes: text().array().notNull().default(sql`'{}'::text[]`),
   active: boolean().notNull().default(true),
   sortOrder: integer().notNull().default(0),
   updatedAt: updatedAt(),
@@ -435,7 +437,10 @@ export const subscriptions = pgTable(
     paystackCustomerCode: text(),
     currentPeriodStart: ts().notNull(),
     currentPeriodEnd: ts().notNull(),
+    paystackAuthorizationCode: text(), // reusable card authorization (for scheduled downgrades)
     pendingPlanId: text().references(() => plans.id), // downgrade at period end
+    pendingSubCode: text(), // Paystack subscription scheduled to start at period end
+    pendingSubToken: text(),
     cancelAtPeriodEnd: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -457,6 +462,7 @@ export const payments = pgTable(
     channel: text(), // card, bank_transfer, ussd…
     status: paymentStatus().notNull().default("PENDING"),
     receiptNumber: text().unique(),
+    replacesSubscriptionId: text(), // upgrade: the subscription to cancel once this one is paid
     paidAt: ts(),
     raw: jsonb(),
     createdAt: createdAt(),
@@ -728,4 +734,9 @@ export const reviewsRelations = relations(reviews, ({ one, many }) => ({
 export const reviewScoresRelations = relations(reviewScores, ({ one }) => ({
   review: one(reviews, { fields: [reviewScores.reviewId], references: [reviews.id] }),
   criterion: one(rubricCriteria, { fields: [reviewScores.criterionId], references: [rubricCriteria.id] }),
+}));
+
+export const paymentsRelations = relations(payments, ({ one }) => ({
+  user: one(users, { fields: [payments.userId], references: [users.id] }),
+  subscription: one(subscriptions, { fields: [payments.subscriptionId], references: [subscriptions.id] }),
 }));

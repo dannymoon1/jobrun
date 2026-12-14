@@ -14,7 +14,8 @@
     "db:migrate": "tsx db/migrate.ts",
     "db:seed": "tsx db/seed.ts",
     "db:reset": "tsx db/migrate.ts && tsx db/seed.ts",
-    "db:studio": "drizzle-kit studio"
+    "db:studio": "drizzle-kit studio",
+    "paystack:plans": "tsx --conditions=react-server db/paystack-plans.ts"
   },
   "dependencies": {
     "@aws-sdk/client-s3": "^3.1189.0",

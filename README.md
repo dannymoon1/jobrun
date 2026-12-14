@@ -15,7 +15,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle 
 | 1 | Setup, auth, roles, schema, seed data | ✅ |
 | 2 | Company simulation builder, admin approval | ✅ |
 | 3 | Catalogue, player, progress, certificates | ✅ |
-| 4 | Tiers, locking, Paystack (test mode) | – |
+| 4 | Tiers, locking, Paystack (test mode) | ✅ |
 | 5 | Hiring dashboard, applications | – |
 | 6 | Portfolio, skills report, CV builder | – |
 | 7 | Polish, tests, deployment guide | – |
@@ -103,6 +103,37 @@ The seed has 3 verified companies and 6 published simulations: two Free, two Plu
   - During early access, only Pro students can start a new simulation.
   - Archived simulations take no new students, but enrolled ones can finish.
 
+**Phase 4:** plans and payments with Paystack.
+- **`/app/billing`:**
+  - A monthly subscription by card that renews automatically.
+  - A one-off **30-day pass** paid by bank transfer, USSD or bank account. Passes stack if you buy another.
+  - **Upgrade:** the new plan starts today for a fresh month, and the old plan is cancelled (no refund).
+  - **Downgrade at the end of the period:** Paystack creates the lower subscription on the saved card, starting on the renewal date.
+  - **Cancel** keeps access until the end of the paid period. **Keep my plan** undoes a cancel or a scheduled downgrade. **Update card** opens Paystack's page for managing the card.
+  - Payment history, with a printable receipt for each payment.
+- **When access is granted:** only from a signed webhook, or when the server checks the payment directly with Paystack on the return page. Never from the browser redirect alone.
+- **Webhook (`/api/webhooks/paystack`):**
+  - The signature is checked on the raw body. Both of Paystack's signature headers are accepted; the newer one is rejected if its timestamp is more than 5 minutes old.
+  - An exact repeat of an event is recorded once. Every handler is also safe to run twice: a payment moves from pending to paid only once, and simultaneous deliveries for the same student are processed one at a time.
+  - Amount and currency are checked against what was asked for.
+  - If an event arrives before the payment record exists, it's handled in either order.
+  - When a subscription is disabled, the student keeps the time already paid for.
+  - A refund ends the pass.
+  - If processing fails, the app returns an error, so Paystack retries.
+- **Admin `/admin/plans`:**
+  - Edit names, prices, pass prices, whether a plan is on sale, and the value and label of every feature.
+  - "Create Paystack plan" creates the plan in Paystack.
+  - Changing a price retires the old Paystack plan, but existing subscribers keep renewing on it at their price.
+- **Admin `/admin/payments`:** payments, revenue for the last 30 days, and the webhook log.
+
+## Setting up Paystack (test mode)
+
+1. In the Paystack dashboard (test mode), go to Settings → API Keys & Webhooks. Copy the **test secret key** into `PAYSTACK_SECRET_KEY`.
+2. Set the **test webhook URL** to `https://<your-host>/api/webhooks/paystack`. Paystack must be able to reach it: on a laptop, use a tunnel such as `cloudflared tunnel --url http://localhost:3000` or ngrok. Set `APP_URL` to the public URL too, so the return page works.
+3. Create the plans with `npm run paystack:plans`, or with "Create Paystack plan" on `/admin/plans`.
+4. Sign in as a Free student, go to **Plan**, and subscribe with Paystack's test card (from Paystack's test-payment docs), or buy a pass with the test bank transfer or USSD option.
+5. Check `/admin/payments?view=webhooks`: each event should show ✓.
+
 ## Tests
 
 ```bash
@@ -125,7 +156,9 @@ Other checks: `npm run typecheck`, `npm run lint`, `npm run build`.
 | `RESEND_API_KEY` / `EMAIL_FROM` | Production | Sending domain must be verified in Resend |
 | `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Production | Any S3-compatible bucket (Cloudflare R2, AWS S3, Wasabi). Keep the bucket **private**. Without `S3_BUCKET`, files go to a local folder |
 | `STORAGE_LOCAL_DIR` | Dev only | Local folder for uploads when S3 isn't set (default `.uploads`) |
-| `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | Phase 4+ | Use test keys until launch |
+| `PAYSTACK_SECRET_KEY` | For payments | `sk_test_…` until launch. Also signs legacy webhooks |
+| `PAYSTACK_WEBHOOK_SECRET` | Optional | `whsec_…` signing secret, if your dashboard shows one (newer signature with replay protection) |
+| `PAYSTACK_BASE_URL` | Tests only | Point at a mock Paystack |
 
 ## Project layout
 
