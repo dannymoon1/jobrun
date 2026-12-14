@@ -511,7 +511,9 @@ export const jobs = pgTable(
     description: text().notNull(),
     requirements: text(),
     salaryRange: text(),
+    requireCompletion: boolean().notNull().default(false), // must finish the linked simulation to apply
     status: jobStatus().notNull().default("DRAFT"),
+    publishedAt: ts(),
     closesAt: ts(),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -710,8 +712,20 @@ export const passesRelations = relations(passes, ({ one }) => ({
   plan: one(plans, { fields: [passes.planId], references: [plans.id] }),
 }));
 
-export const jobsRelations = relations(jobs, ({ one }) => ({
+export const jobsRelations = relations(jobs, ({ one, many }) => ({
   company: one(companies, { fields: [jobs.companyId], references: [companies.id] }),
+  simulation: one(simulations, { fields: [jobs.simulationId], references: [simulations.id] }),
+  applications: many(applications),
+}));
+
+export const applicationsRelations = relations(applications, ({ one }) => ({
+  job: one(jobs, { fields: [applications.jobId], references: [jobs.id] }),
+  user: one(users, { fields: [applications.userId], references: [users.id] }),
+}));
+
+export const shortlistEntriesRelations = relations(shortlistEntries, ({ one }) => ({
+  company: one(companies, { fields: [shortlistEntries.companyId], references: [companies.id] }),
+  user: one(users, { fields: [shortlistEntries.userId], references: [users.id] }),
 }));
 
 export const moduleProgressRelations = relations(moduleProgress, ({ one }) => ({

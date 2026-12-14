@@ -334,6 +334,40 @@ async function main() {
   await enrol(plus.id, "tolani-last-mile-routing", "FREE", false, 1);
   await enrol(pro.id, "brightcast-frontend-landing", "PRO", false);
 
+  // Student skills for recruiter search
+  const setSkills = (userId: string, skills: string[], headline: string) =>
+    db.update(s.studentProfiles).set({ skills, headline }).where(sql`${s.studentProfiles.userId} = ${userId}`);
+  await setSkills(free.id, ["Customer service", "Excel", "KYC"], "Economics graduate interested in banking operations");
+  await setSkills(plus.id, ["Copywriting", "Social media", "Research"], "Mass Comm student who loves storytelling");
+  await setSkills(pro.id, ["JavaScript", "HTML & CSS", "Git", "Financial analysis"], "CS student building fast websites");
+  await setSkills(pass.id, ["Accounting", "Excel"], "Accounting student");
+
+  // Open roles, linked to simulations
+  const job = async (company: string, simSlug: string | null, v: Partial<typeof s.jobs.$inferInsert> & { title: string; type: "INTERNSHIP" | "JOB" }) => {
+    const [j] = await db
+      .insert(s.jobs)
+      .values({
+        companyId: companyIds[company], simulationId: simSlug ? simIds[simSlug] : null, location: "Lagos", status: "OPEN",
+        publishedAt: daysFromNow(-7), closesAt: daysFromNow(30),
+        description: "Join a small, friendly team. You'll learn fast, get real responsibility, and work with experienced colleagues who want you to succeed.",
+        ...v,
+      })
+      .returning({ id: s.jobs.id });
+    return j.id;
+  };
+  const ferrowJob = await job("ferrow", "ferrow-customer-onboarding", { title: "Graduate Trainee: Retail Banking", type: "JOB", salaryRange: "₦250,000–₦320,000/month", requirements: "Any degree, NYSC completed or exempt." });
+  const tolaniJob = await job("tolani", "tolani-last-mile-routing", { title: "Operations Intern (6 months)", type: "INTERNSHIP", requireCompletion: true, salaryRange: "₦120,000/month stipend" });
+  await job("brightcast", "brightcast-frontend-landing", { title: "Junior Frontend Developer", type: "JOB", remote: true, location: "Lagos (hybrid)" });
+  await job("brightcast", null, { title: "Social Media Intern", type: "INTERNSHIP", status: "DRAFT", publishedAt: null });
+
+  const apply = (jobId: string, userId: string, status: "APPLIED" | "SHORTLISTED", note: string) =>
+    db.insert(s.applications).values({
+      jobId, userId, status, coverNote: note,
+      history: [{ status: "APPLIED", at: daysFromNow(-3).toISOString(), by: userId }, ...(status !== "APPLIED" ? [{ status, at: daysFromNow(-1).toISOString(), by: "seed" }] : [])],
+    });
+  await apply(ferrowJob, free.id, "SHORTLISTED", "I completed your KYC simulation and loved the case work.");
+  await apply(tolaniJob, plus.id, "APPLIED", "I'm organised and know Lagos traffic well.");
+
   const fileKeys = [...simulations, submittedSimulation]
     .flatMap((x) => x.modules.flatMap((m) => m.resources.map((r) => r.file)))
     .filter((k): k is string => Boolean(k));

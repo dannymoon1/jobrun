@@ -11,6 +11,7 @@ export async function SiteHeader() {
         <Logo />
         <nav className="flex items-center gap-1 text-sm">
           <Link href="/simulations" className="btn-ghost hidden sm:inline-flex">Simulations</Link>
+          <Link href="/jobs" className="btn-ghost hidden sm:inline-flex">Jobs</Link>
           <Link href="/pricing" className="btn-ghost hidden sm:inline-flex">Pricing</Link>
           <Link href="/for-companies" className="btn-ghost hidden sm:inline-flex">For companies</Link>
           {user ? (
@@ -29,6 +30,7 @@ export function SiteFooter() {
     <footer className="mt-auto border-t border-line bg-card">
       <div className="mx-auto flex max-w-5xl flex-wrap gap-x-5 gap-y-2 px-4 py-6 text-sm text-muted">
         <Link href="/simulations">Simulations</Link>
+        <Link href="/jobs">Jobs</Link>
         <Link href="/pricing">Pricing</Link>
         <Link href="/for-companies">For companies</Link>
         <Link href="/verify">Verify a certificate</Link>

@@ -126,6 +126,20 @@ The seed has 3 verified companies and 6 published simulations: two Free, two Plu
   - Changing a price retires the old Paystack plan, but existing subscribers keep renewing on it at their price.
 - **Admin `/admin/payments`:** payments, revenue for the last 30 days, and the webhook log.
 
+**Phase 5:** hiring.
+- **Roles (`/company/jobs`):** companies draft internships and jobs with location, remote or hybrid, pay and a closing date. A role can link to one of the company's live simulations, either recommended or required before applying. Only verified companies can publish. A role that has applicants can be closed but not deleted.
+- **Public jobs board (`/jobs`):** search plus internship, job and remote filters. Only open roles from verified companies appear.
+- **Applying:** students tick a box to share their profile, email, certificates and work on that company's simulations with the company. They can add an optional note, and can withdraw any time before an offer. Roles that require a simulation send the student to finish it first.
+- **Pipeline:** each role's applicants can be filtered by status and moved through applied, shortlisted, interview, offered and rejected. Every change is recorded in the application's history and emailed to the student. Students follow their progress on `/app/jobs`.
+- **Company dashboard:** enrolments, completion rate, work to review, shortlist size, applications at each stage, recent applications, and a table for each simulation (enrolled, completed, average quiz score, to review).
+- **Candidates (`/company/candidates`):**
+  - **Who appears:** only students who opted in to recruiter visibility.
+  - **Search:** by skills, state, school, or "completed one of our simulations".
+  - **Ranking:** `rankCandidates()` scores matching skills, completed simulations (the company's own count extra), and rubric and quiz scores. A student's plan is not an input; a test confirms that upgrading a student doesn't change their score or position.
+  - **Shortlist** with private notes.
+  - **Candidate page:** profile, certificates, applications to that company, and work and scores on that company's own simulations only. Email is shown only after the student applies; otherwise "Invite to apply" sends the student an email on the company's behalf.
+- **Student profile (`/app/profile`):** headline, bio, school, course, graduation year, state, skills and links. The recruiter-visibility switch records consent when turned on and marks it withdrawn when turned off. Students who opt out disappear from search and from shortlists unless they've applied.
+
 ## Setting up Paystack (test mode)
 
 1. In the Paystack dashboard (test mode), go to Settings → API Keys & Webhooks. Copy the **test secret key** into `PAYSTACK_SECRET_KEY`.

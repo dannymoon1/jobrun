@@ -42,7 +42,38 @@ export async function adminEmails() {
   return rows.map((r) => r.email);
 }
 
+const statusWords: Record<string, string> = {
+  SHORTLISTED: "You've been shortlisted",
+  INTERVIEW: "They'd like to interview you",
+  OFFERED: "You've received an offer",
+  REJECTED: "They've decided not to move forward",
+  APPLIED: "Your application is back under review",
+};
+
+async function userEmail(userId: string) {
+  const [u] = await db.select({ email: users.email }).from(users).where(eq(users.id, userId));
+  return u ? [u.email] : [];
+}
+
 export const notify = {
+  async applicationReceived(companyId: string, jobTitle: string, jobId: string) {
+    await send(await companyEmails(companyId), `New application: ${jobTitle}`, [`Someone applied for “${jobTitle}”.`], {
+      label: "See applicants",
+      path: `/company/jobs/${jobId}`,
+    });
+  },
+  async inviteToApply(userId: string, companyName: string, jobTitle: string, jobId: string) {
+    await send(await userEmail(userId), `${companyName} invited you to apply: ${jobTitle}`, [
+      `${companyName} saw your profile and invited you to apply for “${jobTitle}”.`,
+      "They don't see your email address unless you apply. You can turn off recruiter visibility in your profile at any time.",
+    ], { label: "View the role", path: `/jobs/${jobId}` });
+  },
+  async applicationStatus(userId: string, jobTitle: string, status: string) {
+    await send(await userEmail(userId), `Update on your application: ${jobTitle}`, [
+      `${statusWords[status] ?? "Your application was updated"} for “${jobTitle}”.`,
+      ...(status === "INTERVIEW" || status === "OFFERED" ? ["The company will contact you by email with next steps."] : []),
+    ], { label: "Your applications", path: "/app/jobs" });
+  },
   async companyVerified(companyId: string, name: string) {
     await send(await companyEmails(companyId), `${name} is verified on ${brand.name}`, [
       "Good news: your company is verified. You can now submit simulations for review and post roles.",
