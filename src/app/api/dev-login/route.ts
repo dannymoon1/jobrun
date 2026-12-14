@@ -1,6 +1,8 @@
 import { randomBytes } from "node:crypto";
 import { NextResponse, type NextRequest } from "next/server";
-import { db } from "@/lib/db";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { sessions, users } from "@/db/schema";
 import { devLoginEnabled } from "@/lib/env";
 import { homeFor } from "@/lib/auth/roles";
 
@@ -15,12 +17,15 @@ export async function POST(req: NextRequest) {
   const email = String(form.get("email") ?? "").toLowerCase();
   if (!email.endsWith("@test.jobrun.dev")) return new NextResponse("Forbidden", { status: 403 });
 
-  const user = await db.user.findUnique({ where: { email }, select: { id: true, role: true, status: true } });
+  const user = await db.query.users.findFirst({
+    where: eq(users.email, email),
+    columns: { id: true, role: true, status: true },
+  });
   if (!user || user.status !== "ACTIVE") return new NextResponse("Unknown test user", { status: 404 });
 
   const sessionToken = randomBytes(32).toString("hex");
   const expires = new Date(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  await db.session.create({ data: { sessionToken, userId: user.id, expires } });
+  await db.insert(sessions).values({ sessionToken, userId: user.id, expires });
 
   const res = NextResponse.redirect(new URL(homeFor(user.role), req.url), 303);
   res.cookies.set("authjs.session-token", sessionToken, {

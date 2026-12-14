@@ -1,5 +1,4 @@
 import Link from "next/link";
-import { brand } from "@/config/brand";
 
 const steps = [
   { n: "1", t: "Pick a simulation", b: "Short, self-paced projects written by real Nigerian employers: banking, fintech, logistics, media and more." },
@@ -16,7 +15,9 @@ export default function Home() {
           <h1 className="mt-4 max-w-2xl text-3xl font-bold leading-tight tracking-tight sm:text-5xl">
             Try the job before you get the job.
           </h1>
-          <p className="mt-4 max-w-xl text-lg text-muted">{brand.tagline}</p>
+          <p className="mt-4 max-w-xl text-lg text-muted">
+            Short, practical projects from real Nigerian employers. Finish one, earn a certificate anyone can verify, and apply to the company behind it.
+          </p>
           <div className="mt-8 flex flex-wrap gap-3">
             <Link href="/signin" className="btn-primary px-5 py-3 text-base">Start for free</Link>
             <Link href="/simulations" className="btn-secondary px-5 py-3 text-base">Browse simulations</Link>

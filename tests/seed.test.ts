@@ -1,17 +1,19 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { db } from "@/lib/db";
+import { and, asc, eq, like } from "drizzle-orm";
+import { db } from "@/db";
+import { companies, planFeatures, plans, simulations, users } from "@/db/schema";
 import { getUserTier } from "@/lib/access/user-tier";
 
 describe("seed data", () => {
   it("has 3 verified fictional companies (plus 1 awaiting verification)", async () => {
-    expect(await db.company.count({ where: { verificationStatus: "VERIFIED" } })).toBe(3);
-    expect(await db.company.count({ where: { verificationStatus: "PENDING" } })).toBe(1);
+    expect(await db.$count(companies, eq(companies.verificationStatus, "VERIFIED"))).toBe(3);
+    expect(await db.$count(companies, eq(companies.verificationStatus, "PENDING"))).toBe(1);
   });
 
   it("has 6 published simulations, two per tier, each with ordered modules and a task", async () => {
-    const sims = await db.simulation.findMany({
-      where: { status: "PUBLISHED" },
-      include: { modules: { include: { task: true }, orderBy: { order: "asc" } } },
+    const sims = await db.query.simulations.findMany({
+      where: eq(simulations.status, "PUBLISHED"),
+      with: { modules: { with: { task: true }, orderBy: (m, { asc }) => asc(m.order) } },
     });
     expect(sims).toHaveLength(6);
     for (const tier of ["FREE", "PLUS", "PRO"] as const) {
@@ -26,28 +28,35 @@ describe("seed data", () => {
     expect(types).toEqual(new Set(["QUIZ", "WRITTEN", "FILE_UPLOAD", "LINK_CODE"]));
   });
 
-  it("logs the admin's tier decision for every published simulation, including overrides", async () => {
-    const override = await db.simulation.findUniqueOrThrow({
-      where: { slug: "ferrow-sme-credit-risk" },
-      include: { tierChanges: true },
+  it("logs the admin's tier decision, including the override", async () => {
+    const sim = await db.query.simulations.findFirst({
+      where: eq(simulations.slug, "ferrow-sme-credit-risk"),
+      with: { tierChanges: true },
     });
-    expect(override.proposedTier).toBe("PLUS");
-    expect(override.requiredTier).toBe("PRO");
-    expect(override.tierChanges[0]).toMatchObject({ fromTier: "PLUS", toTier: "PRO" });
+    expect(sim?.proposedTier).toBe("PLUS");
+    expect(sim?.requiredTier).toBe("PRO");
+    expect(sim?.tierChanges[0]).toMatchObject({ fromTier: "PLUS", toTier: "PRO" });
   });
 
   it("stores the three plans with prices in kobo and editable features", async () => {
-    const plans = await db.plan.findMany({ include: { features: true }, orderBy: { sortOrder: "asc" } });
-    expect(plans.map((p) => [p.tier, p.priceKobo])).toEqual([["FREE", 0], ["PLUS", 500000], ["PRO", 900000]]);
-    const val = (tier: string, key: string) => plans.find((p) => p.tier === tier)!.features.find((f) => f.key === key)!.value;
-    expect(val("FREE", "downloads")).toBe("false");
-    expect(val("PLUS", "skills_report")).toBe("basic");
-    expect(val("PRO", "portfolio")).toBe("custom_link");
-    expect(val("PRO", "early_access")).toBe("true");
+    const rows = await db.query.plans.findMany({ with: { features: true }, orderBy: asc(plans.sortOrder) });
+    expect(rows.map((p) => [p.tier, p.priceKobo])).toEqual([["FREE", 0], ["PLUS", 500000], ["PRO", 900000]]);
+    const val = async (tier: "FREE" | "PLUS" | "PRO", key: string) => {
+      const plan = rows.find((p) => p.tier === tier)!;
+      const f = await db.query.planFeatures.findFirst({ where: and(eq(planFeatures.planId, plan.id), eq(planFeatures.key, key)) });
+      return f?.value;
+    };
+    expect(await val("FREE", "downloads")).toBe("false");
+    expect(await val("PLUS", "skills_report")).toBe("basic");
+    expect(await val("PRO", "portfolio")).toBe("custom_link");
+    expect(await val("PRO", "early_access")).toBe("true");
   });
 
   it("gives each test student the expected tier", async () => {
-    const tierOf = async (email: string) => getUserTier((await db.user.findUniqueOrThrow({ where: { email } })).id);
+    const tierOf = async (email: string) => {
+      const u = await db.query.users.findFirst({ where: eq(users.email, email) });
+      return getUserTier(u!.id);
+    };
     expect(await tierOf("free@test.jobrun.dev")).toBe("FREE");
     expect(await tierOf("plus@test.jobrun.dev")).toBe("PLUS");
     expect(await tierOf("pro@test.jobrun.dev")).toBe("PRO");
@@ -55,13 +64,13 @@ describe("seed data", () => {
     expect(await tierOf("expired@test.jobrun.dev")).toBe("FREE");
   });
 
-  it("has one test login per role", async () => {
+  it("has a test login for every role", async () => {
     for (const role of ["ADMIN", "COMPANY", "STUDENT"] as const) {
-      expect(await db.user.count({ where: { role, email: { endsWith: "@test.jobrun.dev" } } })).toBeGreaterThan(0);
+      expect(await db.$count(users, and(eq(users.role, role), like(users.email, "%@test.jobrun.dev")))).toBeGreaterThan(0);
     }
   });
 
   afterAll(async () => {
-    await db.$disconnect();
+    await db.$client.end();
   });
 });

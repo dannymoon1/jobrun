@@ -1,8 +1,10 @@
 import "server-only";
 import { cache } from "react";
+import { eq } from "drizzle-orm";
 import { redirect, forbidden } from "next/navigation";
 import { auth } from "@/lib/auth";
-import { db } from "@/lib/db";
+import { db } from "@/db";
+import { companyMembers, users } from "@/db/schema";
 import { canEnterArea, homeFor, type Area } from "./roles";
 
 /**
@@ -14,21 +16,23 @@ export const getCurrentUser = cache(async () => {
   const session = await auth();
   const id = session?.user?.id;
   if (!id) return null;
-  const user = await db.user.findUnique({
-    where: { id },
-    select: {
-      id: true,
-      name: true,
-      email: true,
-      image: true,
-      role: true,
-      status: true,
-      onboardedAt: true,
-      memberships: { select: { companyId: true, role: true }, take: 1 },
-    },
-  });
+  const [user] = await db
+    .select({
+      id: users.id,
+      name: users.name,
+      email: users.email,
+      image: users.image,
+      role: users.role,
+      status: users.status,
+      onboardedAt: users.onboardedAt,
+      companyId: companyMembers.companyId,
+    })
+    .from(users)
+    .leftJoin(companyMembers, eq(companyMembers.userId, users.id))
+    .where(eq(users.id, id))
+    .limit(1);
   if (!user || user.status !== "ACTIVE") return null;
-  return { ...user, companyId: user.memberships[0]?.companyId ?? null };
+  return user;
 });
 
 export type CurrentUser = NonNullable<Awaited<ReturnType<typeof getCurrentUser>>>;

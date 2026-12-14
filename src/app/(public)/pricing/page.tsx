@@ -1,15 +1,20 @@
 import Link from "next/link";
-import { db } from "@/lib/db";
+import { asc, eq } from "drizzle-orm";
+import { db } from "@/db";
+import { planFeatures, plans as plansTable } from "@/db/schema";
 import { naira } from "@/lib/format";
+
+// Reads live data (admin-editable), so render per request rather than at build time.
+export const dynamic = "force-dynamic";
 
 export const metadata = { title: "Pricing" };
 
 /** Prices and feature rows come from the database (admin-editable). */
 export default async function Pricing() {
-  const plans = await db.plan.findMany({
-    where: { active: true },
-    orderBy: { sortOrder: "asc" },
-    include: { features: { orderBy: { sortOrder: "asc" } } },
+  const plans = await db.query.plans.findMany({
+    where: eq(plansTable.active, true),
+    orderBy: asc(plansTable.sortOrder),
+    with: { features: { orderBy: asc(planFeatures.sortOrder) } },
   });
 
   return (

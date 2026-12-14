@@ -1,6 +1,8 @@
 import "server-only";
 import { z } from "zod";
-import { db } from "@/lib/db";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { companies, companyMembers, consentRecords, studentProfiles, users } from "@/db/schema";
 import { PRIVACY_VERSION, TERMS_VERSION } from "@/lib/legal";
 import { audit } from "@/lib/audit";
 
@@ -30,19 +32,24 @@ export const onboardingSchema = z.discriminatedUnion("kind", [
 export type OnboardingInput = z.infer<typeof onboardingSchema>;
 
 export const slugify = (s: string) =>
-  s.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "company";
+  s.toLowerCase().normalize("NFKD").replace(/\p{M}/gu, "").replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50) || "company";
 
 async function uniqueCompanySlug(name: string) {
   const base = slugify(name);
   for (let i = 0; i < 50; i++) {
     const slug = i === 0 ? base : `${base}-${i + 1}`;
-    if (!(await db.company.findUnique({ where: { slug }, select: { id: true } }))) return slug;
+    const taken = await db.query.companies.findFirst({ where: eq(companies.slug, slug), columns: { id: true } });
+    if (!taken) return slug;
   }
   return `${base}-${Date.now().toString(36)}`;
 }
 
 export async function completeOnboarding(userId: string, input: OnboardingInput, ip: string | null) {
-  const existing = await db.user.findUniqueOrThrow({ where: { id: userId }, select: { onboardedAt: true, role: true } });
+  const existing = await db.query.users.findFirst({
+    where: eq(users.id, userId),
+    columns: { onboardedAt: true, role: true },
+  });
+  if (!existing) throw new Error("User not found");
   if (existing.onboardedAt) return existing.role; // idempotent
   if (existing.role === "ADMIN") throw new Error("Admins don't onboard");
 
@@ -50,41 +57,47 @@ export async function completeOnboarding(userId: string, input: OnboardingInput,
     { type: "TERMS", version: TERMS_VERSION },
     { type: "PRIVACY", version: PRIVACY_VERSION },
   ];
+  const consentRows = () => consents.map((c) => ({ ...c, userId, ipAddress: ip }));
 
   if (input.kind === "student") {
     if (input.recruiterOptIn) consents.push({ type: "RECRUITER_VISIBILITY", version: PRIVACY_VERSION });
-    await db.$transaction([
-      db.user.update({
-        where: { id: userId },
-        data: { name: input.name, role: "STUDENT", ageConfirmed: true, onboardedAt: new Date() },
-      }),
-      db.studentProfile.upsert({
-        where: { userId },
-        create: { userId, school: input.school || null, course: input.course || null, recruiterOptIn: Boolean(input.recruiterOptIn) },
-        update: {},
-      }),
-      db.consentRecord.createMany({ data: consents.map((c) => ({ ...c, userId, ipAddress: ip })) }),
-    ]);
+    await db.transaction(async (tx) => {
+      await tx
+        .update(users)
+        .set({ name: input.name, role: "STUDENT", ageConfirmed: true, onboardedAt: new Date() })
+        .where(eq(users.id, userId));
+      await tx
+        .insert(studentProfiles)
+        .values({
+          userId,
+          school: input.school || null,
+          course: input.course || null,
+          recruiterOptIn: Boolean(input.recruiterOptIn),
+        })
+        .onConflictDoNothing({ target: studentProfiles.userId });
+      await tx.insert(consentRecords).values(consentRows());
+    });
     return "STUDENT" as const;
   }
 
   const slug = await uniqueCompanySlug(input.companyName);
-  await db.$transaction(async (tx) => {
-    await tx.user.update({
-      where: { id: userId },
-      data: { name: input.name, role: "COMPANY", ageConfirmed: true, onboardedAt: new Date() },
-    });
-    const company = await tx.company.create({
-      data: {
+  await db.transaction(async (tx) => {
+    await tx
+      .update(users)
+      .set({ name: input.name, role: "COMPANY", ageConfirmed: true, onboardedAt: new Date() })
+      .where(eq(users.id, userId));
+    const [company] = await tx
+      .insert(companies)
+      .values({
         name: input.companyName,
         slug,
         website: input.website || null,
         industry: input.industry || null,
         cacNumber: input.cacNumber ? input.cacNumber.toUpperCase().replace(/\s/g, "") : null,
-        members: { create: { userId, role: "OWNER" } },
-      },
-    });
-    await tx.consentRecord.createMany({ data: consents.map((c) => ({ ...c, userId, ipAddress: ip })) });
+      })
+      .returning({ id: companies.id });
+    await tx.insert(companyMembers).values({ companyId: company.id, userId, role: "OWNER" });
+    await tx.insert(consentRecords).values(consentRows());
     await audit(tx, { actorId: userId, action: "company.created", targetType: "Company", targetId: company.id });
   });
   return "COMPANY" as const;

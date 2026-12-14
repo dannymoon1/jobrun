@@ -2,8 +2,8 @@ import NextAuth from "next-auth";
 import Google from "next-auth/providers/google";
 import Resend from "next-auth/providers/resend";
 import type { Provider } from "next-auth/providers";
-import { db } from "@/lib/db";
-import { PrismaAdapter } from "./adapter";
+import { db } from "@/db";
+import { DrizzleAdapter } from "./adapter";
 import { magicLinkEmail, sendMail } from "@/lib/email";
 import { env } from "@/lib/env";
 
@@ -26,7 +26,7 @@ if (process.env.AUTH_GOOGLE_ID && process.env.AUTH_GOOGLE_SECRET) {
 }
 
 export const { handlers, auth, signIn, signOut } = NextAuth({
-  adapter: PrismaAdapter(db),
+  adapter: DrizzleAdapter(db),
   providers,
   session: { strategy: "database", maxAge: 30 * 24 * 60 * 60 },
   trustHost: true,

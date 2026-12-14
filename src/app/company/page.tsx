@@ -1,6 +1,8 @@
 import { PageTitle } from "@/components/app-shell";
 import { requireArea } from "@/lib/auth/session";
-import { db } from "@/lib/db";
+import { and, count, eq, isNotNull } from "drizzle-orm";
+import { db } from "@/db";
+import { companies, enrollments, jobs, simulations } from "@/db/schema";
 
 export const metadata = { title: "Company overview" };
 
@@ -15,17 +17,26 @@ export default async function CompanyHome() {
   const user = await requireArea("company");
   if (!user.companyId) return <p>No company is linked to this account. Contact support.</p>;
 
-  const company = await db.company.findUniqueOrThrow({
-    where: { id: user.companyId },
-    select: {
-      name: true,
-      verificationStatus: true,
-      _count: { select: { simulations: true, jobs: true } },
-    },
+  const companyId = user.companyId;
+  const company = await db.query.companies.findFirst({
+    where: eq(companies.id, companyId),
+    columns: { name: true, verificationStatus: true },
   });
-  const [enrolments, completions] = await Promise.all([
-    db.enrollment.count({ where: { simulation: { companyId: user.companyId } } }),
-    db.enrollment.count({ where: { simulation: { companyId: user.companyId }, completedAt: { not: null } } }),
+  if (!company) return <p>Company not found.</p>;
+
+  const enrolmentCount = (onlyCompleted: boolean) =>
+    db
+      .select({ n: count() })
+      .from(enrollments)
+      .innerJoin(simulations, eq(simulations.id, enrollments.simulationId))
+      .where(and(eq(simulations.companyId, companyId), onlyCompleted ? isNotNull(enrollments.completedAt) : undefined))
+      .then((r) => r[0].n);
+
+  const [simCount, openJobs, enrolments, completions] = await Promise.all([
+    db.$count(simulations, eq(simulations.companyId, companyId)),
+    db.$count(jobs, and(eq(jobs.companyId, companyId), eq(jobs.status, "OPEN"))),
+    enrolmentCount(false),
+    enrolmentCount(true),
   ]);
   const [cls, text] = banner[company.verificationStatus];
 
@@ -35,10 +46,10 @@ export default async function CompanyHome() {
       <p className={`mb-6 rounded-md p-4 text-sm ${cls}`}>{text}</p>
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         {[
-          ["Simulations", company._count.simulations],
+          ["Simulations", simCount],
           ["Enrolments", enrolments],
           ["Completion rate", enrolments ? `${Math.round((completions / enrolments) * 100)}%` : "–"],
-          ["Open roles", company._count.jobs],
+          ["Open roles", openJobs],
         ].map(([label, value]) => (
           <div key={label} className="card">
             <p className="text-sm text-muted">{label}</p>

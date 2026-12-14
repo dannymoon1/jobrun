@@ -6,7 +6,7 @@ Job simulations from Nigerian companies. Students complete short, realistic proj
 
 ## Stack
 
-Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL + Prisma 7 · Auth.js v5 (email magic link + Google) · Resend · S3-compatible storage · Paystack
+Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle ORM · Auth.js v5 (email magic link + Google) · Resend · S3-compatible storage · Paystack
 
 ## Build status
 
@@ -27,8 +27,8 @@ Requirements: Node 22+, PostgreSQL 14+.
 ```bash
 git clone https://github.com/dannymoon1/jobrun && cd jobrun
 cp .env.example .env            # then edit DATABASE_URL and AUTH_SECRET
-npm install                     # also generates the Prisma client
-npm run db:migrate              # creates tables
+npm install
+npm run db:migrate              # applies SQL migrations in db/migrations
 npm run db:seed                 # WIPES the database and loads demo data
 npm run dev                     # http://localhost:3000
 ```
@@ -66,6 +66,14 @@ All companies, people and content are fictional.
 
 The seed has 3 verified companies and 6 published simulations: two Free, two Plus and two Pro, covering every task type. One Pro simulation was proposed as Plus and raised by the admin, so the override log has an entry. There is also one extra simulation waiting in the approval queue, and one company waiting for verification.
 
+## Changing the database
+
+1. Edit `src/db/schema.ts`.
+2. `npm run db:generate -- --name short_description` writes a new SQL file to `db/migrations/`. Review it.
+3. `npm run db:migrate` applies it. Commit the schema and the migration together.
+
+`npm run db:studio` opens a browser view of the data.
+
 ## Tests
 
 ```bash
@@ -74,7 +82,7 @@ npm test
 
 The tests use a separate database. The default is `postgresql://jobrun:jobrun@localhost:5432/jobrun_test`; override it with `TEST_DATABASE_URL`. The suite refuses to run unless the database name contains "test". Each run applies migrations and re-seeds that database.
 
-Other checks: `npm run typecheck`, `npm run lint`.
+Other checks: `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Environment variables
 
@@ -92,9 +100,12 @@ Other checks: `npm run typecheck`, `npm run lint`.
 ## Project layout
 
 ```
-prisma/              schema, migrations, seed (+ seed-content.ts)
+src/db/schema.ts     database schema (Drizzle); the single source of truth
+db/migrations/       generated SQL migrations (commit these)
+db/migrate.ts        applies migrations (pure Node, no binaries)
+db/seed.ts           demo data (+ seed-content.ts)
 src/config/brand.ts  product name and copy
-src/lib/auth/        Auth.js config, Prisma adapter, role rules, session guards
+src/lib/auth/        Auth.js config, database adapter, role rules, session guards
 src/lib/access/      tier calculation (and, from phase 4, all content locking)
 src/server/          business logic used by server actions (testable without Next)
 src/app/(public)     marketing, pricing, catalogue, legal
@@ -114,4 +125,4 @@ tests/               Vitest suites (unit + Postgres-backed)
 
 ## Deployment
 
-The full guide comes in phase 7. In short: deploy to Vercel or any Node 22 host, use managed Postgres (Neon or Supabase), set the environment variables above, and run `npm run db:deploy` on each release. Never run `db:seed` in production.
+The full guide comes in phase 7. In short: deploy to Vercel or any Node 22 host, use managed Postgres (Neon or Supabase), set the environment variables above, and run `npm run db:migrate` on each release. Never run `db:seed` in production.

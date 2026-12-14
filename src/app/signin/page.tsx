@@ -2,7 +2,9 @@ import { redirect } from "next/navigation";
 import { Logo } from "@/components/logo";
 import { getCurrentUser } from "@/lib/auth/session";
 import { homeFor } from "@/lib/auth/roles";
-import { db } from "@/lib/db";
+import { asc, like } from "drizzle-orm";
+import { db } from "@/db";
+import { users } from "@/db/schema";
 import { devLoginEnabled, hasGoogle } from "@/lib/env";
 import { googleSignIn } from "./actions";
 import { EmailForm } from "./email-form";
@@ -29,11 +31,11 @@ export default async function SignIn({
     : sp.as === "company" ? "/onboarding?as=company" : "/onboarding";
 
   const testUsers = devLoginEnabled()
-    ? await db.user.findMany({
-        where: { email: { endsWith: "@test.jobrun.dev" } },
-        orderBy: { email: "asc" },
-        select: { email: true, name: true, role: true },
-      })
+    ? await db
+        .select({ email: users.email, name: users.name, role: users.role })
+        .from(users)
+        .where(like(users.email, "%@test.jobrun.dev"))
+        .orderBy(asc(users.email))
     : [];
 
   return (

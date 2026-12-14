@@ -1,11 +1,10 @@
 import "server-only";
-import { db, type Prisma } from "@/lib/db";
-
-type Tx = Prisma.TransactionClient | typeof db;
+import type { DB, Tx } from "@/db";
+import { auditLogs } from "@/db/schema";
 
 export function audit(
-  tx: Tx,
-  entry: { actorId: string | null; action: string; targetType: string; targetId: string; data?: Prisma.InputJsonValue },
+  tx: DB | Tx,
+  entry: { actorId: string | null; action: string; targetType: string; targetId: string; data?: unknown },
 ) {
-  return tx.auditLog.create({ data: entry });
+  return tx.insert(auditLogs).values(entry);
 }

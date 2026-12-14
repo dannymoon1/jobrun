@@ -1,5 +1,7 @@
 import { afterAll, describe, expect, it } from "vitest";
-import { db } from "@/lib/db";
+import { eq } from "drizzle-orm";
+import { db } from "@/db";
+import { rateLimitBuckets } from "@/db/schema";
 import { rateLimit } from "@/lib/rate-limit";
 
 describe("rateLimit", () => {
@@ -19,11 +21,11 @@ describe("rateLimit", () => {
   it("resets after the window", async () => {
     const key = `test:reset:${Date.now()}`;
     await rateLimit(key, 1, 60);
-    await db.rateLimitBucket.update({ where: { key }, data: { resetAt: new Date(Date.now() - 1000) } });
+    await db.update(rateLimitBuckets).set({ resetAt: new Date(Date.now() - 1000) }).where(eq(rateLimitBuckets.key, key));
     expect((await rateLimit(key, 1, 60)).ok).toBe(true);
   });
 
   afterAll(async () => {
-    await db.$disconnect();
+    await db.$client.end();
   });
 });

@@ -3,21 +3,27 @@ import { EmptyState, PageTitle } from "@/components/app-shell";
 import { TierBadge } from "@/components/tier-badge";
 import { requireArea } from "@/lib/auth/session";
 import { getUserTier } from "@/lib/access/user-tier";
-import { db } from "@/lib/db";
+import { and, count, desc, eq, isNull } from "drizzle-orm";
+import { db } from "@/db";
+import { certificates, enrollments } from "@/db/schema";
 
 export const metadata = { title: "Dashboard" };
 
 export default async function StudentDashboard() {
   const user = await requireArea("student");
-  const [tier, enrollments, certCount] = await Promise.all([
+  const [tier, myEnrollments, [{ certCount }]] = await Promise.all([
     getUserTier(user.id),
-    db.enrollment.findMany({
-      where: { userId: user.id },
-      orderBy: { startedAt: "desc" },
-      take: 5,
-      select: { id: true, completedAt: true, simulation: { select: { title: true, company: { select: { name: true } } } } },
+    db.query.enrollments.findMany({
+      where: eq(enrollments.userId, user.id),
+      orderBy: desc(enrollments.startedAt),
+      limit: 5,
+      columns: { id: true, completedAt: true },
+      with: { simulation: { columns: { title: true }, with: { company: { columns: { name: true } } } } },
     }),
-    db.certificate.count({ where: { userId: user.id, revokedAt: null } }),
+    db
+      .select({ certCount: count() })
+      .from(certificates)
+      .where(and(eq(certificates.userId, user.id), isNull(certificates.revokedAt))),
   ]);
 
   return (
@@ -30,14 +36,14 @@ export default async function StudentDashboard() {
         </div>
         <div className="card">
           <p className="text-sm text-muted">Simulations</p>
-          <p className="text-2xl font-bold">{enrollments.length}</p>
+          <p className="text-2xl font-bold">{myEnrollments.length}</p>
         </div>
         <div className="card">
           <p className="text-sm text-muted">Certificates</p>
           <p className="text-2xl font-bold">{certCount}</p>
         </div>
       </div>
-      {enrollments.length === 0 ? (
+      {myEnrollments.length === 0 ? (
         <EmptyState
           title="No simulations yet"
           body="Start with a free simulation. Most take 2–5 hours, and you can stop and resume any time."
@@ -45,7 +51,7 @@ export default async function StudentDashboard() {
         />
       ) : (
         <ul className="space-y-2">
-          {enrollments.map((e) => (
+          {myEnrollments.map((e) => (
             <li key={e.id} className="card flex items-center justify-between">
               <div>
                 <p className="font-semibold">{e.simulation.title}</p>
