@@ -13,7 +13,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle 
 | Phase | Scope | Status |
 |---|---|---|
 | 1 | Setup, auth, roles, schema, seed data | ✅ |
-| 2 | Company simulation builder, admin approval | – |
+| 2 | Company simulation builder, admin approval | ✅ |
 | 3 | Catalogue, player, progress, certificates | – |
 | 4 | Tiers, locking, Paystack (test mode) | – |
 | 5 | Hiring dashboard, applications | – |
@@ -74,6 +74,18 @@ The seed has 3 verified companies and 6 published simulations: two Free, two Plu
 
 `npm run db:studio` opens a browser view of the data.
 
+## What works so far
+
+**Phase 1:** sign-in (magic link, Google, dev login), onboarding with consent, role areas, plans in the database.
+
+**Phase 2:** company builder and admin approval.
+- **Company settings:** edit company details and upload a CAC certificate, which puts the company in the admin queue. Changing the name or CAC number of a verified company sends it back for review.
+- **Simulation builder:** `/company/simulations` covers the overview, skills, hours, difficulty and proposed tier. Modules can be added, reordered and deleted. Each module has a briefing, an optional YouTube/Vimeo link, and resources (uploaded files or https links, with an optional "template" flag). Tasks can be a quiz (multi-answer questions, explanations, pass mark), a written answer, a file upload or a code/link submission; non-quiz tasks have a model answer and a rubric with skills. There's a preview, a readiness checklist, submit, and withdraw.
+- **Editing rules:** companies can edit drafts and simulations sent back with changes requested. A simulation in review or live is read-only to the company.
+- **Admin:** `/admin/companies` is the verification queue (verify, reject with a note, revoke). `/admin/simulations` is the review queue. Approving publishes the simulation; the admin picks the final tier, and changing the proposed tier needs a reason. Pro early access defaults to 14 days. The admin can also send a simulation back with a note, change the tier of a live simulation (reason required; enrolled students keep access), or archive and restore it. `/admin/audit` lists recent actions. Every tier decision is kept in the tier history.
+- **Files:** everything is stored privately. Downloads go through `/api/files/...`, which checks access and then redirects to a 5-minute signed URL. Uploads are checked by their actual contents (not the file name), limited in size, and given random keys.
+- **Email:** companies are emailed about verification and review decisions, and admins about new requests. Without Resend, the emails print to the console.
+
 ## Tests
 
 ```bash
@@ -94,7 +106,8 @@ Other checks: `npm run typecheck`, `npm run lint`, `npm run build`.
 | `ENABLE_DEV_LOGIN` | Dev only | `true` to show one-click test logins (ignored in production) |
 | `AUTH_GOOGLE_ID` / `AUTH_GOOGLE_SECRET` | Optional | Google OAuth. Redirect URI: `{APP_URL}/api/auth/callback/google` |
 | `RESEND_API_KEY` / `EMAIL_FROM` | Production | Sending domain must be verified in Resend |
-| `S3_*` | Phase 2+ | Any S3-compatible bucket (R2, S3, Wasabi). Keep the bucket private |
+| `S3_ENDPOINT` / `S3_REGION` / `S3_BUCKET` / `S3_ACCESS_KEY_ID` / `S3_SECRET_ACCESS_KEY` | Production | Any S3-compatible bucket (Cloudflare R2, AWS S3, Wasabi). Keep the bucket **private**. Without `S3_BUCKET`, files go to a local folder |
+| `STORAGE_LOCAL_DIR` | Dev only | Local folder for uploads when S3 isn't set (default `.uploads`) |
 | `PAYSTACK_SECRET_KEY` / `PAYSTACK_PUBLIC_KEY` | Phase 4+ | Use test keys until launch |
 
 ## Project layout

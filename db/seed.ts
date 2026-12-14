@@ -13,6 +13,7 @@ import { drizzle } from "drizzle-orm/node-postgres";
 import { Pool } from "pg";
 import * as s from "../src/db/schema";
 import { companies, features, pendingCompany, plans, simulations, submittedSimulation, type SeedSim } from "./seed-content";
+import { writeSeedFiles } from "./seed-files";
 
 if (process.env.NODE_ENV === "production" && process.env.SEED_FORCE !== "true") {
   console.error("Refusing to seed in production (it wipes data). Set SEED_FORCE=true if you really mean it.");
@@ -135,6 +136,8 @@ async function createSimulation(sim: SeedSim, companyId: string, adminId: string
           kind: r.file ? ("FILE" as const) : ("LINK" as const),
           url: r.url,
           fileKey: r.file,
+          mimeType: r.file ? (r.file.endsWith(".csv") ? "text/csv" : "application/pdf") : null,
+          sizeBytes: r.file ? 2048 : null,
           downloadable: Boolean(r.downloadable),
           order,
         })),
@@ -320,6 +323,11 @@ async function main() {
   await enrol(expired.id, "tolani-supply-chain-analysis", "PLUS", false);
   await enrol(plus.id, "tolani-last-mile-routing", "FREE", false);
   await enrol(pro.id, "brightcast-frontend-landing", "PRO", false);
+
+  const fileKeys = [...simulations, submittedSimulation]
+    .flatMap((x) => x.modules.flatMap((m) => m.resources.map((r) => r.file)))
+    .filter((k): k is string => Boolean(k));
+  await writeSeedFiles([...fileKeys, "seed/owode/cac-certificate.pdf"]);
 
   console.log("Seeded:", {
     users: await db.$count(s.users),

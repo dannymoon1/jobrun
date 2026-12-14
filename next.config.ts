@@ -7,6 +7,10 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   experimental: {
     authInterrupts: true, // forbidden() / unauthorized()
+    // Uploads are capped at 10 MB in code; leave headroom for form fields.
+    // Both limits matter: the proxy silently truncates bodies over its limit.
+    serverActions: { bodySizeLimit: "12mb" },
+    proxyClientMaxBodySize: "12mb",
   },
   serverExternalPackages: ["pg"],
   turbopack: {

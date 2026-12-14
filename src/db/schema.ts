@@ -637,6 +637,11 @@ export const simulationsRelations = relations(simulations, ({ one, many }) => ({
 
 export const tierChangeLogsRelations = relations(tierChangeLogs, ({ one }) => ({
   simulation: one(simulations, { fields: [tierChangeLogs.simulationId], references: [simulations.id] }),
+  changedBy: one(users, { fields: [tierChangeLogs.changedById], references: [users.id] }),
+}));
+
+export const auditLogsRelations = relations(auditLogs, ({ one }) => ({
+  actor: one(users, { fields: [auditLogs.actorId], references: [users.id] }),
 }));
 
 export const modulesRelations = relations(modules, ({ one, many }) => ({

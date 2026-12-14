@@ -1,12 +1,21 @@
 "use client";
 
-import { useActionState } from "react";
+import { startTransition, useActionState } from "react";
 import { emailSignIn, type SignInState } from "./actions";
 
 export function EmailForm({ next }: { next: string }) {
   const [state, action, pending] = useActionState<SignInState, FormData>(emailSignIn, {});
   return (
-    <form action={action} className="space-y-3">
+    <form
+      action={action}
+      onSubmit={(e) => {
+        // Submit manually so React doesn't clear the fields when there's an error.
+        e.preventDefault();
+        if (pending) return;
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="space-y-3">
       <input type="hidden" name="next" value={next} />
       <div>
         <label htmlFor="email" className="label">Email address</label>

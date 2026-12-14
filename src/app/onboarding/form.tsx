@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useActionState, useState } from "react";
+import { startTransition, useActionState, useState } from "react";
 import { onboard, type OnboardingState } from "./actions";
 
 function Err({ msg }: { msg?: string }) {
@@ -14,7 +14,16 @@ export function OnboardingForm({ initialKind, defaultName }: { initialKind: "stu
   const e = state.errors ?? {};
 
   return (
-    <form action={action} className="space-y-5">
+    <form
+      action={action}
+      onSubmit={(e) => {
+        // Submit manually so React doesn't clear the fields when there's an error.
+        e.preventDefault();
+        if (pending) return;
+        const data = new FormData(e.currentTarget);
+        startTransition(() => action(data));
+      }}
+      className="space-y-5">
       <fieldset>
         <legend className="label">I am…</legend>
         <div className="grid grid-cols-2 gap-2">

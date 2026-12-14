@@ -199,7 +199,7 @@ export const simulations: SeedSim[] = [
         title: "Plan the route",
         briefing: "You have 12 deliveries for one rider between Yaba, Surulere and Ikeja. Use the stop list to plan an order and estimated times.",
         mins: 60,
-        resources: [{ title: "Stop list (spreadsheet)", file: "seed/tolani/stops.xlsx", downloadable: true }],
+        resources: [{ title: "Stop list (spreadsheet)", file: "seed/tolani/stops.csv", downloadable: true }],
         task: {
           type: "FILE_UPLOAD",
           prompt: "Upload your route plan as a spreadsheet or PDF.",
@@ -298,7 +298,7 @@ export const simulations: SeedSim[] = [
         title: "Know the audience",
         briefing: "Read the client brief and audience notes.",
         mins: 30,
-        resources: [{ title: "Client brief", file: "seed/brightcast/brief.pdf" }, { title: "Content calendar template", file: "seed/brightcast/calendar.xlsx", downloadable: true }],
+        resources: [{ title: "Client brief", file: "seed/brightcast/brief.pdf" }, { title: "Content calendar template", file: "seed/brightcast/calendar.csv", downloadable: true }],
         task: {
           type: "QUIZ",
           prompt: "Audience check.",
@@ -357,7 +357,7 @@ export const simulations: SeedSim[] = [
         title: "Read the financials",
         briefing: "Review 2 years of statements and bank records.",
         mins: 60,
-        resources: [{ title: "Financial statements", file: "seed/ferrow/sme-financials.xlsx", downloadable: true }],
+        resources: [{ title: "Financial statements", file: "seed/ferrow/sme-financials.csv", downloadable: true }],
         task: {
           type: "QUIZ",
           prompt: "Key ratios.",
@@ -371,7 +371,7 @@ export const simulations: SeedSim[] = [
         title: "Model repayment",
         briefing: "Build a simple cash-flow model to test whether repayments are affordable.",
         mins: 120,
-        resources: [{ title: "Credit memo template", file: "seed/ferrow/credit-memo.docx", downloadable: true }],
+        resources: [{ title: "Credit memo template", file: "seed/ferrow/credit-memo.pdf", downloadable: true }],
         task: {
           type: "FILE_UPLOAD",
           prompt: "Upload your model.",
