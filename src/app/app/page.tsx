@@ -3,6 +3,7 @@ import { EmptyState, PageTitle } from "@/components/app-shell";
 import { TierBadge } from "@/components/tier-badge";
 import { requireArea } from "@/lib/auth/session";
 import { getUserTier } from "@/lib/access/user-tier";
+import { decideAccess } from "@/lib/access/simulation";
 import { and, count, desc, eq, isNull } from "drizzle-orm";
 import { db } from "@/db";
 import { certificates, enrollments } from "@/db/schema";
@@ -17,8 +18,11 @@ export default async function StudentDashboard() {
       where: eq(enrollments.userId, user.id),
       orderBy: desc(enrollments.startedAt),
       limit: 5,
-      columns: { id: true, completedAt: true },
-      with: { simulation: { columns: { title: true }, with: { company: { columns: { name: true } } } } },
+      columns: { id: true, completedAt: true, tierAtEnrollment: true },
+      with: {
+        simulation: { columns: { title: true, slug: true, status: true, requiredTier: true, earlyAccessUntil: true }, with: { company: { columns: { name: true } } } },
+        progress: { columns: { completedAt: true } },
+      },
     }),
     db
       .select({ certCount: count() })
@@ -52,12 +56,16 @@ export default async function StudentDashboard() {
       ) : (
         <ul className="space-y-2">
           {myEnrollments.map((e) => (
-            <li key={e.id} className="card flex items-center justify-between">
-              <div>
-                <p className="font-semibold">{e.simulation.title}</p>
-                <p className="text-sm text-muted">{e.simulation.company.name}</p>
-              </div>
-              <span className="text-sm text-muted">{e.completedAt ? "Completed" : "In progress"}</span>
+            <li key={e.id}>
+              <Link href={`/simulations/${e.simulation.slug}`} className="card flex items-center justify-between gap-3 hover:border-brand">
+                <div className="min-w-0">
+                  <p className="truncate font-semibold">{e.simulation.title}</p>
+                  <p className="text-sm text-muted">{e.simulation.company.name} · {e.progress.filter((p) => p.completedAt).length} modules done</p>
+                </div>
+                <span className={`shrink-0 text-sm ${e.completedAt ? "text-brand" : decideAccess(e.simulation, tier, e).canWork ? "text-ink" : "text-muted"}`}>
+                  {e.completedAt ? "✓ Completed" : decideAccess(e.simulation, tier, e).canWork ? "Continue →" : "🔒 Locked"}
+                </span>
+              </Link>
             </li>
           ))}
         </ul>

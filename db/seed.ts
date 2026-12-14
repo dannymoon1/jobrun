@@ -289,7 +289,7 @@ async function main() {
   // Enrolments that exercise the locking rules:
   //  - expired student finished one Plus sim (stays open) and left another unfinished (locks)
   //  - free student completed a free sim (has a certificate)
-  async function enrol(userId: string, slug: string, t: TierName, completed: boolean) {
+  async function enrol(userId: string, slug: string, t: TierName, completed: boolean, modulesDone = completed ? 99 : 0) {
     const [e] = await db
       .insert(s.enrollments)
       .values({
@@ -300,6 +300,16 @@ async function main() {
         completedAt: completed ? daysFromNow(-12) : null,
       })
       .returning({ id: s.enrollments.id });
+    // Progress rows so dashboards show realistic "x of y done".
+    const mods = await db.query.modules.findMany({
+      where: (m, { eq }) => eq(m.simulationId, simIds[slug]),
+      orderBy: (m, { asc }) => asc(m.order),
+      columns: { id: true },
+    });
+    const done = mods.slice(0, modulesDone);
+    if (done.length) {
+      await db.insert(s.moduleProgress).values(done.map((m) => ({ enrollmentId: e.id, moduleId: m.id, completedAt: daysFromNow(-13) })));
+    }
     return e;
   }
   const freeDone = await enrol(free.id, "ferrow-customer-onboarding", "FREE", true);
@@ -320,8 +330,8 @@ async function main() {
     holderName: "Ifeoma Nwosu",
     issuedAt: daysFromNow(-15),
   });
-  await enrol(expired.id, "tolani-supply-chain-analysis", "PLUS", false);
-  await enrol(plus.id, "tolani-last-mile-routing", "FREE", false);
+  await enrol(expired.id, "tolani-supply-chain-analysis", "PLUS", false, 1); // 1 of 3 done, then the plan lapsed
+  await enrol(plus.id, "tolani-last-mile-routing", "FREE", false, 1);
   await enrol(pro.id, "brightcast-frontend-landing", "PRO", false);
 
   const fileKeys = [...simulations, submittedSimulation]

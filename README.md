@@ -14,7 +14,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle 
 |---|---|---|
 | 1 | Setup, auth, roles, schema, seed data | ✅ |
 | 2 | Company simulation builder, admin approval | ✅ |
-| 3 | Catalogue, player, progress, certificates | – |
+| 3 | Catalogue, player, progress, certificates | ✅ |
 | 4 | Tiers, locking, Paystack (test mode) | – |
 | 5 | Hiring dashboard, applications | – |
 | 6 | Portfolio, skills report, CV builder | – |
@@ -85,6 +85,23 @@ The seed has 3 verified companies and 6 published simulations: two Free, two Plu
 - **Admin:** `/admin/companies` is the verification queue (verify, reject with a note, revoke). `/admin/simulations` is the review queue. Approving publishes the simulation; the admin picks the final tier, and changing the proposed tier needs a reason. Pro early access defaults to 14 days. The admin can also send a simulation back with a note, change the tier of a live simulation (reason required; enrolled students keep access), or archive and restore it. `/admin/audit` lists recent actions. Every tier decision is kept in the tier history.
 - **Files:** everything is stored privately. Downloads go through `/api/files/...`, which checks access and then redirects to a 5-minute signed URL. Uploads are checked by their actual contents (not the file name), limited in size, and given random keys.
 - **Email:** companies are emailed about verification and review decisions, and admins about new requests. Without Resend, the emails print to the console.
+
+**Phase 3:** catalogue, player, progress and certificates.
+- **Catalogue (`/simulations`):** search by skill, company or topic, and filter by plan and difficulty. Signed-in students see each simulation's status: completed, in progress, locked or early access.
+- **Simulation page:** shows the overview and the list of modules, with the right next step: sign in, start, continue, upgrade (keeping saved progress), or review your work and open the certificate.
+- **Player (`/app/sim/<slug>/<n>`):** module navigation with a progress bar, the briefing, and resources. Templates are locked on the Free plan. Videos only load when the student taps play, to save data.
+- **Tasks:**
+  - **Quizzes:** graded on the server. A question counts only if exactly the right options are chosen. Students can retry until they pass; explanations show after an attempt.
+  - **Written answers and links:** drafts autosave as the student types. File uploads are checked by their contents.
+  - **Model answers:** shown only after the student submits. Correct quiz answers are never sent to the browser before a submission exists.
+- **Completion:** finishing the last module issues one certificate. The public page `/verify/<code>` shows only the name, simulation, company and date; it can be printed or saved as a PDF, and search engines don't index it. `/verify` lets anyone look up a code.
+- **Company review (`/company/submissions`):** companies score each rubric criterion and leave feedback, which the student then sees. A reviewed answer can't be replaced. Students appear by name only if they opted in to recruiter visibility or applied to that company's role; otherwise the company sees a code that's different for each company.
+- **Access rules:** all in one function, `decideAccess()` in `src/lib/access/simulation.ts`, checked on the server for every page, action and file download.
+  - Completed simulations stay open.
+  - When a plan lapses, only unfinished paid content locks; progress is kept.
+  - Students already enrolled keep access if a simulation's tier goes up.
+  - During early access, only Pro students can start a new simulation.
+  - Archived simulations take no new students, but enrolled ones can finish.
 
 ## Tests
 

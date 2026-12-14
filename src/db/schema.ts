@@ -656,6 +656,7 @@ export const resourcesRelations = relations(resources, ({ one }) => ({
 
 export const tasksRelations = relations(tasks, ({ one, many }) => ({
   module: one(modules, { fields: [tasks.moduleId], references: [modules.id] }),
+  submissions: many(submissions),
   questions: many(quizQuestions),
   criteria: many(rubricCriteria),
 }));
@@ -673,9 +674,11 @@ export const rubricCriteriaRelations = relations(rubricCriteria, ({ one }) => ({
   task: one(tasks, { fields: [rubricCriteria.taskId], references: [tasks.id] }),
 }));
 
-export const enrollmentsRelations = relations(enrollments, ({ one }) => ({
+export const enrollmentsRelations = relations(enrollments, ({ one, many }) => ({
   user: one(users, { fields: [enrollments.userId], references: [users.id] }),
   simulation: one(simulations, { fields: [enrollments.simulationId], references: [simulations.id] }),
+  progress: many(moduleProgress),
+  certificate: one(certificates, { fields: [enrollments.id], references: [certificates.enrollmentId] }),
 }));
 
 export const certificatesRelations = relations(certificates, ({ one }) => ({
@@ -703,4 +706,26 @@ export const passesRelations = relations(passes, ({ one }) => ({
 
 export const jobsRelations = relations(jobs, ({ one }) => ({
   company: one(companies, { fields: [jobs.companyId], references: [companies.id] }),
+}));
+
+export const moduleProgressRelations = relations(moduleProgress, ({ one }) => ({
+  enrollment: one(enrollments, { fields: [moduleProgress.enrollmentId], references: [enrollments.id] }),
+  module: one(modules, { fields: [moduleProgress.moduleId], references: [modules.id] }),
+}));
+
+export const submissionsRelations = relations(submissions, ({ one }) => ({
+  task: one(tasks, { fields: [submissions.taskId], references: [tasks.id] }),
+  user: one(users, { fields: [submissions.userId], references: [users.id] }),
+  review: one(reviews, { fields: [submissions.id], references: [reviews.submissionId] }),
+}));
+
+export const reviewsRelations = relations(reviews, ({ one, many }) => ({
+  submission: one(submissions, { fields: [reviews.submissionId], references: [submissions.id] }),
+  reviewer: one(users, { fields: [reviews.reviewerId], references: [users.id] }),
+  scores: many(reviewScores),
+}));
+
+export const reviewScoresRelations = relations(reviewScores, ({ one }) => ({
+  review: one(reviews, { fields: [reviewScores.reviewId], references: [reviews.id] }),
+  criterion: one(rubricCriteria, { fields: [reviewScores.criterionId], references: [rubricCriteria.id] }),
 }));

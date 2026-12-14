@@ -17,12 +17,13 @@ beforeAll(async () => {
 });
 
 describe("private file access", () => {
-  it("lets the owning company and admins read a resource, nobody else (yet)", async () => {
+  it("lets the owning company, admins and enrolled students read a resource", async () => {
     expect(await fileUrlFor(ferrow, "resource", ferrowFileId)).toMatch(/^\/api\/files\/local\?/);
     expect(await fileUrlFor(adminA, "resource", ferrowFileId)).toMatch(/sig=/);
     await expectUserError(fileUrlFor(tolani, "resource", ferrowFileId), "forbidden");
-    // Student access arrives with the content-locking rules in phase 3/4.
-    await expectUserError(fileUrlFor(student, "resource", ferrowFileId), "forbidden");
+    // `free` completed this simulation in the seed; `pro` never started it.
+    expect(await fileUrlFor(student, "resource", ferrowFileId)).toMatch(/sig=/);
+    await expectUserError(fileUrlFor(await actor("pro"), "resource", ferrowFileId), "forbidden");
   });
 
   it("lets only the company itself and admins read a verification document", async () => {
