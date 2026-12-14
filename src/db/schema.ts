@@ -140,7 +140,8 @@ export const studentProfiles = pgTable(
     linkedinUrl: text(),
     githubUrl: text(),
     recruiterOptIn: boolean().notNull().default(false),
-    portfolioSlug: text().unique(),
+    portfolioSlug: text().unique(), // custom link (Pro)
+    portfolioDefaultSlug: text().unique(), // always-available link, generated on first publish
     portfolioPublic: boolean().notNull().default(false),
     createdAt: createdAt(),
     updatedAt: updatedAt(),
@@ -606,6 +607,15 @@ export const dataExportJobs = pgTable("data_export_jobs", {
 });
 
 // ───────────────────────────── relations (for db.query) ─────────────────────────────
+
+export const portfolioItemsRelations = relations(portfolioItems, ({ one }) => ({
+  user: one(users, { fields: [portfolioItems.userId], references: [users.id] }),
+  submission: one(submissions, { fields: [portfolioItems.submissionId], references: [submissions.id] }),
+}));
+
+export const cvDocumentsRelations = relations(cvDocuments, ({ one }) => ({
+  user: one(users, { fields: [cvDocuments.userId], references: [users.id] }),
+}));
 
 export const usersRelations = relations(users, ({ one, many }) => ({
   studentProfile: one(studentProfiles),

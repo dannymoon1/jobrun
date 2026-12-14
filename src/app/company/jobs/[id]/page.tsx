@@ -76,6 +76,7 @@ export default async function JobPage({ params, searchParams }: { params: Promis
                     <span className={`pill ${color[a.status]}`}>{label[a.status]}</span>
                   </div>
                   {a.coverNote && <p className="whitespace-pre-line rounded-md bg-paper p-3 text-sm">{a.coverNote}</p>}
+                  {a.cvDocumentId && <Link href={`/cv/${a.cvDocumentId}`} className="text-sm text-brand underline">View CV</Link>}
                   <ActionForm action={applicationStatusAction.bind(null, job.id, a.id)} className="flex flex-wrap items-center gap-2">
                     <label htmlFor={`st-${a.id}`} className="sr-only">Status</label>
                     <select id={`st-${a.id}`} name="status" defaultValue={a.status} className="input w-auto py-2">

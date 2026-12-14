@@ -12,6 +12,9 @@ export default async function StudentLayout({ children }: { children: React.Reac
         { href: "/simulations", label: "Browse" },
         { href: "/app/certificates", label: "Certificates" },
         { href: "/app/jobs", label: "Applications" },
+        { href: "/app/skills", label: "Skills" },
+        { href: "/app/portfolio", label: "Portfolio" },
+        { href: "/app/cv", label: "CV" },
         { href: "/app/profile", label: "Profile" },
         { href: "/app/billing", label: "Plan" },
       ]}

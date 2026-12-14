@@ -2,7 +2,7 @@ import "server-only";
 import { and, desc, eq, ilike, inArray, isNotNull, or, sql, type SQL } from "drizzle-orm";
 import { z } from "zod";
 import { db } from "@/db";
-import { applications, companies, enrollments, jobs, simulations, type StatusChange } from "@/db/schema";
+import { applications, companies, cvDocuments, enrollments, jobs, simulations, type StatusChange } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
 import { audit } from "@/lib/audit";
 import { UserError } from "@/lib/errors";
@@ -179,6 +179,7 @@ export async function applyToJob(actor: Actor, jobId: string, raw: Record<string
     z.object({
       coverNote: z.string().trim().max(2000, "Keep your note under 2,000 characters.").optional().default(""),
       consent: z.literal("on", { message: "Tick the box to share your profile with this company." }),
+      cvDocumentId: z.string().trim().max(40).optional().default(""),
     }),
     raw,
   );
@@ -192,11 +193,16 @@ export async function applyToJob(actor: Actor, jobId: string, raw: Record<string
     throw new UserError(`Finish “${data.job.simulation?.title}” first: this company asks applicants to complete it.`, "forbidden");
   }
 
+  if (v.cvDocumentId) {
+    const cv = await db.query.cvDocuments.findFirst({ where: eq(cvDocuments.id, v.cvDocumentId), columns: { userId: true } });
+    if (!cv || cv.userId !== actor.id) throw new UserError("Choose one of your own CVs.");
+  }
+
   const now = new Date().toISOString();
   const [row] = await db
     .insert(applications)
     .values({
-      jobId, userId: actor.id, status: "APPLIED", coverNote: v.coverNote || null,
+      jobId, userId: actor.id, status: "APPLIED", coverNote: v.coverNote || null, cvDocumentId: v.cvDocumentId || null,
       history: [{ status: "APPLIED", at: now, by: actor.id }],
     })
     .onConflictDoNothing()

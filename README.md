@@ -17,7 +17,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle 
 | 3 | Catalogue, player, progress, certificates | ✅ |
 | 4 | Tiers, locking, Paystack (test mode) | ✅ |
 | 5 | Hiring dashboard, applications | – |
-| 6 | Portfolio, skills report, CV builder | – |
+| 6 | Portfolio, skills report, CV builder | ✅ |
 | 7 | Polish, tests, deployment guide | – |
 
 ## Local setup
@@ -139,6 +139,24 @@ The seed has 3 verified companies and 6 published simulations: two Free, two Plu
   - **Shortlist** with private notes.
   - **Candidate page:** profile, certificates, applications to that company, and work and scores on that company's own simulations only. Email is shown only after the student applies; otherwise "Invite to apply" sends the student an email on the company's behalf.
 - **Student profile (`/app/profile`):** headline, bio, school, course, graduation year, state, skills and links. The recruiter-visibility switch records consent when turned on and marks it withdrawn when turned off. Students who opt out disappear from search and from shortlists unless they've applied.
+
+**Phase 6:** career tools. What each plan gets comes from the plan features in the database.
+- **Portfolio (`/app/portfolio` → public `/p/<link>`):**
+  - Private until the student publishes. It never shows their email.
+  - **Free (basic):** profile, skills and verified certificates.
+  - **Plus (full):** adds up to 12 work samples, picked from the student's own written, file or link submissions, or from outside https links. Sample files can be downloaded only while the portfolio is published.
+  - **Pro (custom link):** adds a chosen link such as `/p/your-name`. Links are checked for format, reserved words and uniqueness.
+  - **After a downgrade:** samples are hidden but kept, the custom link stops working, and the generated link always keeps working.
+- **Skills report (`/app/skills`):**
+  - Built only from assessed work: company rubric scores on criteria tagged with a skill, and the best score on each quiz. Quiz scores count half and are credited to the simulation's skills.
+  - **Plus:** a score and level for each skill.
+  - **Pro:** also shows the evidence behind each score and suggests next simulations for weaker or untested skills. Simulations already started are left out, and ones the student can start now come first.
+- **CV builder (`/app/cv`):**
+  - Starts from the student's profile and certificates, and includes verification links for their simulations.
+  - **Plus:** the Classic template. **Pro:** Modern and Compact too.
+  - Printing gives a clean A4 page, with text that can be selected and copied (better for CV-scanning software).
+  - Students can attach a CV when applying; only that company can then open it.
+  - **After a downgrade:** CVs are kept and can still be viewed and printed, but can't be edited, and Pro templates fall back to Classic.
 
 ## Setting up Paystack (test mode)
 

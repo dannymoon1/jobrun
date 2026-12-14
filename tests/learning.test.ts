@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { and, asc, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { certificates, enrollments, modules, quizQuestions, resources, simulations, submissions, tasks } from "@/db/schema";
+import { certificates, enrollments, modules, quizQuestions, resources, simulations, submissions, tasks, users } from "@/db/schema";
 import type { Actor } from "@/lib/auth/actor";
 import * as admin from "@/server/admin";
 import { fileUrlFor } from "@/server/files";
@@ -243,12 +243,15 @@ describe("templates (downloadable resources) are a paid feature", () => {
 
 describe("company review", () => {
   it("only the owning company reviews, scores are validated, and names stay hidden without consent", async () => {
-    // pass (no recruiter opt-in) submits written work on a Ferrow simulation
+    // A fresh student with no recruiter opt-in and no applications (independent of other suites)
+    const [u] = await db.insert(users).values({ email: `review-${Date.now()}@example.com`, name: "Hidden Student", role: "STUDENT", onboardedAt: new Date() }).returning();
+    const hidden: Actor = { id: u.id, role: "STUDENT", companyId: null };
     const sim = await simBySlug("ferrow-customer-onboarding");
+    await L.enroll(hidden, sim.id);
     const [, m2] = await modulesOf(sim.id);
-    await L.submitWork(pass, m2.id, { text: "Name mismatch, old bill, missing photo, income flag." });
+    await L.submitWork(hidden, m2.id, { text: "Name mismatch, old bill, missing photo, income flag." });
     const sub = (await db.query.submissions.findFirst({
-      where: and(eq(submissions.userId, pass.id), eq(submissions.taskId, m2.task!.id)),
+      where: and(eq(submissions.userId, hidden.id), eq(submissions.taskId, m2.task!.id)),
     }))!;
 
     await expectUserError(loadSubmissionForReview(tolani, sub.id), "not_found");
@@ -258,7 +261,7 @@ describe("company review", () => {
     const view = await loadSubmissionForReview(ferrow, sub.id);
     expect(view.identified).toBe(false);
     expect(view.student).toMatch(/^Student [0-9A-F]{6}$/);
-    expect(JSON.stringify(await listSubmissions(ferrow, "pending"))).not.toContain("Hauwa");
+    expect(JSON.stringify(await listSubmissions(ferrow, "pending"))).not.toContain("Hidden Student");
 
     const crit = view.task.criteria;
     await expectUserError(saveReview(ferrow, sub.id, { [`score_${crit[0].id}`]: "99" }), "invalid");
@@ -270,9 +273,9 @@ describe("company review", () => {
     expect(saved?.review?.totalScore).toBe(crit.reduce((a, c) => a + c.maxScore - 1, 0));
 
     // Reviewed work can't be swapped out afterwards
-    await expectUserError(L.submitWork(pass, m2.id, { text: "A completely different answer now." }), "conflict", /reviewed/);
+    await expectUserError(L.submitWork(hidden, m2.id, { text: "A completely different answer now." }), "conflict", /reviewed/);
     // The student sees the review
-    const player = await L.loadModuleForStudent(pass, sim.slug, 2);
+    const player = await L.loadModuleForStudent(hidden, sim.slug, 2);
     expect(player.review?.feedback).toBe("Good catch on the bill date.");
   });
 

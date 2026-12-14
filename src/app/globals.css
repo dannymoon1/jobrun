@@ -57,3 +57,14 @@ body {
 @utility pill {
     @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-semibold;
 }
+
+/* Printable documents (CV, receipts, certificates) */
+.cv-page {
+  max-width: 210mm;
+  padding: 16mm 15mm;
+}
+@media print {
+  @page { size: A4; margin: 0; }
+  body { background: #fff; }
+  .cv-page { padding: 14mm 14mm; box-shadow: none; }
+}

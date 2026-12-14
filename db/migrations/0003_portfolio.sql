@@ -1,0 +1,2 @@
+ALTER TABLE "student_profiles" ADD COLUMN "portfolio_default_slug" text;--> statement-breakpoint
+ALTER TABLE "student_profiles" ADD CONSTRAINT "student_profiles_portfolioDefaultSlug_unique" UNIQUE("portfolio_default_slug");

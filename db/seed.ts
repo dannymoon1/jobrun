@@ -230,7 +230,7 @@ async function main() {
   }
   const free = await student(TEST_USERS.free, "Chidi Okeke", { school: "University of Nigeria, Nsukka", course: "Economics", state: "Enugu", recruiterOptIn: true });
   const plus = await student(TEST_USERS.plus, "Amaka Eze", { school: "University of Lagos", course: "Mass Communication", state: "Lagos", recruiterOptIn: true });
-  const pro = await student(TEST_USERS.pro, "Tunde Bakare", { school: "Obafemi Awolowo University", course: "Computer Science", state: "Osun", recruiterOptIn: true, portfolioSlug: "tunde-bakare", portfolioPublic: true });
+  const pro = await student(TEST_USERS.pro, "Tunde Bakare", { school: "Obafemi Awolowo University", course: "Computer Science", state: "Osun", recruiterOptIn: true, portfolioSlug: "tunde-bakare", portfolioDefaultSlug: "tunde-bakare-7c1d", portfolioPublic: true });
   const pass = await student(TEST_USERS.pass, "Hauwa Musa", { school: "Ahmadu Bello University", course: "Accounting", state: "Kaduna" });
   const expired = await student(TEST_USERS.expired, "Ifeoma Nwosu", { school: "Covenant University", course: "Business Admin", state: "Ogun" });
 
@@ -333,6 +333,26 @@ async function main() {
   await enrol(expired.id, "tolani-supply-chain-analysis", "PLUS", false, 1); // 1 of 3 done, then the plan lapsed
   await enrol(plus.id, "tolani-last-mile-routing", "FREE", false, 1);
   await enrol(pro.id, "brightcast-frontend-landing", "PRO", false);
+
+  // Some assessed work so skills reports and dashboards have data
+  async function taskOf(slug: string, order: number) {
+    const m = await db.query.modules.findFirst({ where: (x, { and, eq }) => and(eq(x.simulationId, simIds[slug]), eq(x.order, order)), with: { task: { with: { criteria: true } } } });
+    return m!.task!;
+  }
+  const feQuiz = await taskOf("brightcast-frontend-landing", 1);
+  await db.insert(s.submissions).values({ taskId: feQuiz.id, userId: pro.id, status: "PASSED", scorePct: 100, answers: {} });
+  const lmWritten = await taskOf("tolani-last-mile-routing", 3);
+  const [plusSub] = await db
+    .insert(s.submissions)
+    .values({ taskId: lmWritten.id, userId: plus.id, status: "REVIEWED", textAnswer: "Yaba before 9am, Surulere late morning, Ikeja after 1pm. Two failed-delivery buffers." })
+    .returning({ id: s.submissions.id });
+  const tolaniOwner = await db.query.users.findFirst({ where: (u, { eq }) => eq(u.email, TEST_USERS.tolani) });
+  const scores = lmWritten.criteria.map((c, i) => ({ criterionId: c.id, score: [4, 3, 2][i] ?? 3 }));
+  const [rev] = await db
+    .insert(s.reviews)
+    .values({ submissionId: plusSub.id, reviewerId: tolaniOwner!.id, feedback: "Sensible order. Say more about the 2–4pm windows.", totalScore: scores.reduce((a, x) => a + x.score, 0), maxScore: lmWritten.criteria.reduce((a, c) => a + c.maxScore, 0) })
+    .returning({ id: s.reviews.id });
+  await db.insert(s.reviewScores).values(scores.map((x) => ({ ...x, reviewId: rev.id })));
 
   // Student skills for recruiter search
   const setSkills = (userId: string, skills: string[], headline: string) =>

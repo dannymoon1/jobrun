@@ -5,6 +5,7 @@ import { Prose } from "@/components/prose";
 import { getCurrentUser } from "@/lib/auth/session";
 import { formatDate } from "@/lib/format";
 import { loadPublicJob } from "@/server/jobs";
+import { listCvs } from "@/server/cv";
 import { applyAction } from "../actions";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +27,7 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
   if (!data) notFound();
   const { job, open, application, completedSimulation } = data;
   const blocked = job.requireCompletion && !completedSimulation;
+  const cvs = user?.role === "STUDENT" && !application && open ? await listCvs(user) : [];
 
   let action: React.ReactNode;
   if (application) {
@@ -50,6 +52,15 @@ export default async function Job({ params }: { params: Promise<{ id: string }> 
           <label htmlFor="coverNote" className="label">A short note to {job.company.name} <span className="font-normal text-muted">(optional)</span></label>
           <textarea id="coverNote" name="coverNote" rows={4} maxLength={2000} className="input" placeholder="Why this role, and what you'd bring." />
         </div>
+        {cvs.length > 0 && (
+          <div>
+            <label htmlFor="cvDocumentId" className="label">Attach a CV <span className="font-normal text-muted">(optional)</span></label>
+            <select id="cvDocumentId" name="cvDocumentId" className="input" defaultValue="">
+              <option value="">No CV</option>
+              {cvs.map((c) => <option key={c.id} value={c.id}>{c.title}</option>)}
+            </select>
+          </div>
+        )}
         <label className="flex gap-3 text-sm">
           <input type="checkbox" name="consent" required className="mt-1 h-4 w-4 shrink-0 accent-brand" />
           <span>Share my profile, email, certificates and my work on {job.company.name}&rsquo;s simulations with {job.company.name} for this application.</span>
