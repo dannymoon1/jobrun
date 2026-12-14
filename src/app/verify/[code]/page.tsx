@@ -25,7 +25,7 @@ export default async function VerifyCertificate({ params }: { params: Promise<{ 
 
   if (!cert) {
     return (
-      <main className="mx-auto max-w-md flex-1 px-4 py-20 text-center">
+      <main id="main" className="mx-auto max-w-md flex-1 px-4 py-20 text-center">
         <Logo />
         <h1 className="mt-6 text-2xl font-bold">No certificate found</h1>
         <p className="mt-2 text-muted">We couldn&rsquo;t find a certificate with the code <strong>{code}</strong>. Check it was typed exactly as printed.</p>
@@ -36,7 +36,7 @@ export default async function VerifyCertificate({ params }: { params: Promise<{ 
 
   const valid = !cert.revokedAt;
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 print:p-0">
+    <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-8 print:p-0">
       <div className={`mb-4 rounded-md p-3 text-sm print:hidden ${valid ? "bg-brand-soft text-brand" : "bg-danger-soft text-danger"}`}>
         {valid
           ? <>✓ Verified by {brand.name}. This certificate is genuine and was issued on {formatDate(cert.issuedAt)}.</>

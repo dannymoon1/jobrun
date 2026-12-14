@@ -1,11 +1,14 @@
 import { fileTypeFromBuffer } from "file-type";
 import { UserError } from "@/lib/errors";
 
+/** Hosting cap, e.g. 4 on Vercel (4.5 MB request limit). Defaults to 10. */
+const HOST_CAP_MB = Math.max(1, Math.min(10, Number(process.env.UPLOAD_MAX_MB ?? 10)));
+
 /** What each upload slot accepts. Sizes in MB. */
 export const UPLOAD_RULES = {
-  verification: { maxMb: 5, types: ["application/pdf", "image/png", "image/jpeg"] },
+  verification: { maxMb: Math.min(5, HOST_CAP_MB), types: ["application/pdf", "image/png", "image/jpeg"] },
   resource: {
-    maxMb: 10,
+    maxMb: HOST_CAP_MB,
     types: [
       "application/pdf",
       "image/png",

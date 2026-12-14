@@ -5,7 +5,7 @@ export const metadata = { title: "Check your email" };
 
 export default function CheckEmail() {
   return (
-    <main className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-4 py-10">
+    <main id="main" className="mx-auto flex w-full max-w-sm flex-1 flex-col justify-center px-4 py-10">
       <div className="mb-6 text-center"><Logo /></div>
       <div className="card text-center">
         <h1 className="text-xl font-bold">Check your email</h1>

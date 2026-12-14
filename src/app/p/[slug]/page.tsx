@@ -22,7 +22,7 @@ export default async function PublicPortfolio({ params }: { params: Promise<{ sl
   if (slug !== slug.toLowerCase()) permanentRedirect(`/p/${slug.toLowerCase()}`);
   const pr = p.profile;
   return (
-    <main className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">
+    <main id="main" className="mx-auto w-full max-w-3xl flex-1 px-4 py-10">
       <header>
         <h1 className="text-3xl font-bold tracking-tight">{p.name}</h1>
         {pr.headline && <p className="mt-1 text-lg text-muted">{pr.headline}</p>}

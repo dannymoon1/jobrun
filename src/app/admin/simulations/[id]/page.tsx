@@ -108,7 +108,7 @@ export default async function AdminSimulation({ params }: { params: Promise<{ id
                   <li key={t.id}>
                     <p>
                       {t.fromTier ? `${tierLabel[t.fromTier]} → ` : ""}<strong>{tierLabel[t.toTier]}</strong>
-                      <span className="text-muted"> · {formatDate(t.createdAt)} · {t.changedBy.name ?? t.changedBy.email}</span>
+                      <span className="text-muted"> · {formatDate(t.createdAt)} · {t.changedBy ? t.changedBy.name ?? t.changedBy.email : "former admin"}</span>
                     </p>
                     {t.reason && <p className="text-muted">{t.reason}</p>}
                   </li>

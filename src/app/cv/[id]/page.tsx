@@ -13,7 +13,7 @@ export default async function ViewCv({ params }: { params: Promise<{ id: string 
   const { id } = await params;
   const cv = await loadCvForViewing(viewer, id).catch((e) => { if (e instanceof UserError) notFound(); throw e; });
   return (
-    <main className="flex-1 bg-paper py-6 print:bg-white print:py-0">
+    <main id="main" className="flex-1 bg-paper py-6 print:bg-white print:py-0">
       <div className="mx-auto mb-4 flex max-w-[210mm] flex-wrap items-center justify-between gap-2 px-4 print:hidden">
         {cv.isOwner ? <Link href="/app/cv" className="text-sm text-brand">← Your CVs</Link> : <span className="text-sm text-muted">Shared with you through an application</span>}
         <div className="flex gap-2">

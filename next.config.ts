@@ -22,10 +22,28 @@ const nextConfig: NextConfig = {
     },
   },
   async headers() {
+    const isProd = process.env.NODE_ENV === "production";
+    const csp = [
+      "default-src 'self'",
+      // Next.js inlines small bootstrap scripts; no third-party scripts are loaded.
+      `script-src 'self' 'unsafe-inline'${isProd ? "" : " 'unsafe-eval'"}`,
+      "style-src 'self' 'unsafe-inline'",
+      "img-src 'self' data: blob: https:",
+      "font-src 'self'",
+      "connect-src 'self'",
+      "frame-src https://www.youtube-nocookie.com https://player.vimeo.com",
+      "frame-ancestors 'none'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      // Server actions redirect to Paystack checkout and Google sign-in.
+      `form-action 'self' https://checkout.paystack.com https://accounts.google.com${isProd ? "" : " http://localhost:*"}`,
+    ].join("; ");
     return [
       {
         source: "/:path*",
         headers: [
+          { key: "Content-Security-Policy", value: csp },
+          ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=63072000; includeSubDomains; preload" }] : []),
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },

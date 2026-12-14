@@ -3,7 +3,8 @@ import { Pool } from "pg";
 import * as schema from "./schema";
 
 function create() {
-  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: 10 });
+  // Keep this small on serverless hosts (many instances × pool size = connections).
+  const pool = new Pool({ connectionString: process.env.DATABASE_URL, max: Number(process.env.DB_POOL_MAX ?? 10) });
   return drizzle(pool, { schema, casing: "snake_case" });
 }
 

@@ -46,7 +46,7 @@ export default async function Player({ params }: { params: Promise<{ slug: strin
           <span>Module {order} of {total}</span>
           <span>{doneCount}/{total} done</span>
         </div>
-        <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneCount}>
+        <div className="h-2 overflow-hidden rounded-full bg-line" role="progressbar" aria-label="Modules completed" aria-valuemin={0} aria-valuemax={total} aria-valuenow={doneCount}>
           <div className="h-full bg-brand" style={{ width: `${(doneCount / total) * 100}%` }} />
         </div>
         <nav className="mt-3 flex gap-1.5 overflow-x-auto pb-1" aria-label="Modules">

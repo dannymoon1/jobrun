@@ -35,7 +35,7 @@ export function AppShell({
             <button className="btn-secondary py-1.5">Sign out</button>
           </form>
         </div>
-        <nav className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 pb-2 text-sm">
+        <nav aria-label="Main" className="mx-auto flex max-w-5xl gap-1 overflow-x-auto px-2 pb-2 text-sm">
           {nav.map((n) => (
             <Link key={n.href} href={n.href} className="btn-ghost shrink-0 py-1.5">
               {n.label}
@@ -43,7 +43,7 @@ export function AppShell({
           ))}
         </nav>
       </header>
-      <main className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
+      <main id="main" className="mx-auto w-full max-w-5xl flex-1 px-4 py-6">{children}</main>
     </>
   );
 }

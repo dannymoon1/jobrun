@@ -52,7 +52,7 @@ export default async function Profile() {
           <SubmitButton>Save profile</SubmitButton>
         </ActionForm>
       </section>
-      <p className="mt-4 text-xs text-muted">Portfolio, data export and account deletion arrive with the next build phases.</p>
+      <p className="mt-4 text-sm"><a href="/account/privacy" className="text-brand underline">Privacy, data download and account deletion</a></p>
     </>
   );
 }

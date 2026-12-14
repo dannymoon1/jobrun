@@ -9,7 +9,7 @@ export default async function VerifyLookup({ searchParams }: { searchParams: Pro
   return (
     <>
       <SiteHeader />
-      <main className="mx-auto w-full max-w-md flex-1 px-4 py-14">
+      <main id="main" className="mx-auto w-full max-w-md flex-1 px-4 py-14">
         <h1 className="text-2xl font-bold">Verify a certificate</h1>
         <p className="mt-2 text-muted">Enter the code printed on the certificate, e.g. JR-ABCD-2345.</p>
         <form className="mt-6 flex gap-2" action="/verify">

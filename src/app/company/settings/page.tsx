@@ -52,6 +52,8 @@ export default async function CompanySettings() {
         )}
       </section>
 
+      <p className="mb-6 text-sm"><a href="/account/privacy" className="text-brand underline">Your personal data and account</a></p>
+
       <section className="card">
         <h2 className="mb-4 font-semibold">Company details</h2>
         <ActionForm action={saveProfile} className="space-y-4">

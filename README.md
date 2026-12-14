@@ -8,6 +8,15 @@ Job simulations from Nigerian companies. Students complete short, realistic proj
 
 Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle ORM · Auth.js v5 (email magic link + Google) · Resend · S3-compatible storage · Paystack
 
+## Done means
+
+| Requirement | Where |
+|---|---|
+| 3 fictional companies and 6 simulations across all tiers | `db/seed-content.ts`: Ferrow Bank, Tolani Freight, Brightcast Media; 2 Free, 2 Plus, 2 Pro (plus one company awaiting verification and one simulation awaiting approval) |
+| Test logins for each role and tier | Table below; one click each with the dev login |
+| Automated tests for access control and payment webhooks | `tests/access.test.ts`, `tests/learning.test.ts`, `tests/files.test.ts`, `tests/payments.test.ts` (and 11 more suites, 140 tests), plus Playwright journeys in `e2e/` |
+| README covers setup, environment variables and deployment | This file and [DEPLOYMENT.md](DEPLOYMENT.md) |
+
 ## Build status
 
 | Phase | Scope | Status |
@@ -18,7 +27,7 @@ Next.js 16 (App Router) · TypeScript · Tailwind CSS 4 · PostgreSQL + Drizzle 
 | 4 | Tiers, locking, Paystack (test mode) | ✅ |
 | 5 | Hiring dashboard, applications | – |
 | 6 | Portfolio, skills report, CV builder | ✅ |
-| 7 | Polish, tests, deployment guide | – |
+| 7 | Polish, tests, deployment guide | ✅ |
 
 ## Local setup
 
@@ -166,15 +175,47 @@ The seed has 3 verified companies and 6 published simulations: two Free, two Plu
 4. Sign in as a Free student, go to **Plan**, and subscribe with Paystack's test card (from Paystack's test-payment docs), or buy a pass with the test bank transfer or USSD option.
 5. Check `/admin/payments?view=webhooks`: each event should show ✓.
 
+**Phase 7:** polish, tests and deployment.
+- **NDPA rights (`/account/privacy`, for every role):**
+  - Download all your data as JSON.
+  - See your consent history.
+  - Delete your account. This erases personal data and deletes certificates, so their verification links stop working, and cancels billing at Paystack. Payment records are kept for tax law, with the user link and raw payment data removed.
+  - A company account's only member is asked to contact support, so the company isn't left with nobody on it.
+- **Admin `/admin/users`:** search; suspend, with a reason recorded and the user signed out everywhere; restore; and delete on request. `npm run admin:create` creates the first production admin.
+- **Reliability:** friendly error pages, loading skeletons for signed-in areas, and `/api/health` for uptime monitors.
+- **Search and security:** `robots.txt` and `sitemap.xml`. Security headers include a Content Security Policy, plus HSTS in production.
+- **Accessibility:** a skip link, landmarks, labelled progress bars, accent colour darkened to meet contrast guidelines, larger tap targets.
+- **Lighthouse on mobile with simulated slow 4G:**
+
+  | Page | Performance | Accessibility | Best practices | SEO |
+  |---|---|---|---|---|
+  | Home | 94 | 100 | 100 | 100 |
+  | Simulations | 94 | 100 | 100 | 100 |
+  | Jobs | 97 | 100 | 100 | 100 |
+  | Pricing | 98 | 100 | 100 | 100 |
+
+  Signed-in pages (dashboard, player, plan) score 94–96 for performance, and the player's one accessibility issue (an unlabelled progress bar) is fixed. Every page loads about 170–185 KB in total.
+- **CI:** a GitHub Actions workflow runs lint, typecheck, unit tests, build and end-to-end tests on every push.
+
 ## Tests
 
 ```bash
-npm test
+npm test            # 140 unit/integration tests against a real Postgres
+npm run test:e2e    # 9 browser journeys (Playwright, mobile viewport)
 ```
 
-The tests use a separate database. The default is `postgresql://jobrun:jobrun@localhost:5432/jobrun_test`; override it with `TEST_DATABASE_URL`. The suite refuses to run unless the database name contains "test". Each run applies migrations and re-seeds that database.
+- **Unit/integration** tests use `TEST_DATABASE_URL`. The default is `postgresql://jobrun:jobrun@localhost:5432/jobrun_test`, and the database name must contain "test". Each run migrates and re-seeds it.
+- **End-to-end** tests start a dev server on port 3210 against `E2E_DATABASE_URL` (default `…/jobrun_e2e`), which is migrated and seeded first. They cover:
+  - public pages and sign-in redirects;
+  - certificate verification;
+  - a free student locked out of paid content, passing a quiz and keeping an autosaved draft;
+  - an expired subscriber's locks;
+  - a company building and submitting a simulation, and an admin approving it with a tier override;
+  - applying, the pipeline, and opt-in candidate search;
+  - data export and account deletion.
 
-Other checks: `npm run typecheck`, `npm run lint`, `npm run build`.
+  First run: `createdb jobrun_e2e`, then `npx playwright install chromium`. Or point `PW_CHROME_PATH` at an installed Chrome.
+- Other checks: `npm run typecheck`, `npm run lint`, `npm run build`.
 
 ## Environment variables
 
@@ -191,6 +232,9 @@ Other checks: `npm run typecheck`, `npm run lint`, `npm run build`.
 | `PAYSTACK_SECRET_KEY` | For payments | `sk_test_…` until launch. Also signs legacy webhooks |
 | `PAYSTACK_WEBHOOK_SECRET` | Optional | `whsec_…` signing secret, if your dashboard shows one (newer signature with replay protection) |
 | `PAYSTACK_BASE_URL` | Tests only | Point at a mock Paystack |
+| `UPLOAD_MAX_MB` | Vercel only | `4`. Vercel caps requests at 4.5 MB (the default is 10) |
+| `DB_POOL_MAX` | Serverless only | `2` on Vercel (the default is 10) |
+| `TEST_DATABASE_URL` / `E2E_DATABASE_URL` | Tests | Throwaway databases for the test suites |
 
 ## Project layout
 
@@ -220,4 +264,6 @@ tests/               Vitest suites (unit + Postgres-backed)
 
 ## Deployment
 
-The full guide comes in phase 7. In short: deploy to Vercel or any Node 22 host, use managed Postgres (Neon or Supabase), set the environment variables above, and run `npm run db:migrate` on each release. Never run `db:seed` in production.
+See **[DEPLOYMENT.md](DEPLOYMENT.md)**. It covers choosing a host (Render, Railway or Vercel), Postgres, Cloudflare R2, Resend, Google sign-in, every production variable, creating the first admin, switching Paystack from test to live, the pre-launch checklist (including NDPA items) and day-to-day operations.
+
+In short: run `npm run db:migrate && npm run build` on each release, then `npm run admin:create -- you@yourdomain.ng` once. Never run `db:seed` in production.

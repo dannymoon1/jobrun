@@ -6,9 +6,11 @@ const steps = [
   { n: "3", t: "Get seen", b: "Earn a verifiable certificate, build a portfolio, and apply to roles from the companies behind the work." },
 ];
 
-export default function Home() {
+export default async function Home({ searchParams }: { searchParams: Promise<{ deleted?: string }> }) {
+  const { deleted } = await searchParams;
   return (
     <>
+      {deleted && <p role="status" className="bg-brand-soft px-4 py-3 text-center text-sm text-brand">Your account and personal data have been deleted.</p>}
       <section className="bg-card">
         <div className="mx-auto max-w-5xl px-4 py-14 sm:py-20">
           <p className="pill bg-brand-soft text-brand">Free to start · No experience needed</p>

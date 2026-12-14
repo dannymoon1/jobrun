@@ -11,7 +11,7 @@ export default async function Onboarding({ searchParams }: { searchParams: Promi
   if (user.onboardedAt || user.role === "ADMIN") redirect(homeFor(user.role));
   const { as } = await searchParams;
   return (
-    <main className="mx-auto w-full max-w-md flex-1 px-4 py-10">
+    <main id="main" className="mx-auto w-full max-w-md flex-1 px-4 py-10">
       <div className="mb-6 text-center"><Logo /></div>
       <div className="card">
         <h1 className="mb-1 text-xl font-bold">Set up your account</h1>

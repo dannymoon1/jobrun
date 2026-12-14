@@ -28,7 +28,7 @@ export async function SiteHeader() {
 export function SiteFooter() {
   return (
     <footer className="mt-auto border-t border-line bg-card">
-      <div className="mx-auto flex max-w-5xl flex-wrap gap-x-5 gap-y-2 px-4 py-6 text-sm text-muted">
+      <nav aria-label="Footer" className="mx-auto flex max-w-5xl flex-wrap gap-x-5 gap-y-1 px-4 py-6 text-sm text-muted [&_a]:inline-block [&_a]:py-1.5">
         <Link href="/simulations">Simulations</Link>
         <Link href="/jobs">Jobs</Link>
         <Link href="/pricing">Pricing</Link>
@@ -37,8 +37,8 @@ export function SiteFooter() {
         <Link href="/privacy">Privacy</Link>
         <Link href="/terms">Terms</Link>
         <Link href="/help">Help centre</Link>
-        <span className="ml-auto">Made in Lagos</span>
-      </div>
+        <span className="ml-auto py-1.5">Made in Lagos</span>
+      </nav>
     </footer>
   );
 }

@@ -231,7 +231,7 @@ export const tierChangeLogs = pgTable(
     simulationId: text().notNull().references(() => simulations.id, { onDelete: "cascade" }),
     fromTier: tier(),
     toTier: tier().notNull(),
-    changedById: text().notNull().references(() => users.id),
+    changedById: text().references(() => users.id, { onDelete: "set null" }),
     reason: text(),
     createdAt: createdAt(),
   },
@@ -363,7 +363,7 @@ export const submissions = pgTable(
 export const reviews = pgTable("reviews", {
   id: id(),
   submissionId: text().notNull().unique().references(() => submissions.id, { onDelete: "cascade" }),
-  reviewerId: text().notNull().references(() => users.id),
+  reviewerId: text().references(() => users.id, { onDelete: "set null" }), // null if the reviewer later deleted their account
   feedback: text(),
   totalScore: integer().notNull(),
   maxScore: integer().notNull(),
